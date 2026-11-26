@@ -1,0 +1,18 @@
+{
+  "messages": [
+    {
+      "role": "user",
+      "content": "Build a portfolio and market terminal dashboard for Uno Platform, called Meridian, in an editorial luxury style (warm cream background, Instrument Serif for headlines, IBM Plex Mono for figures, Outfit for text, forest green and gold accents):\n- a header with the brand, market open/closed status and a live clock, and a scrolling ticker tape of stock prices;\n- the total portfolio value with its all-time gain, and S&P 500, NASDAQ and Dow 30 index cards;\n- an animated performance chart with 1D to 1Y timeframes, a crosshair tooltip and a live value badge;\n- holdings (shares, average cost, market value, gain and portfolio weight); tapping one shows that stock in the chart with Details and Trade buttons;\n- a sector allocation ring and an intraday volume chart;\n- a searchable watchlist with sparklines, expandable rows (open, high, low, day range) and actions;\n- market news, a trade drawer (buy or sell, shares, order type, preview, confirmation) and a stock detail page with chart, volume, statistics, position, analyst ratings, financials, news and similar holdings.\n\nMock data only. Stack: Uno Platform single project, MVUX, Hosting, Toolkit, Material, SkiaSharp; desktop and WebAssembly."
+    },
+    {
+      "role": "assistant",
+      "content": "Meridian is built and running: the dashboard animates its chart and ticker tape, and a holding opens its own chart and stock detail page."
+    }
+  ],
+  "suggestedPrompts": [
+    "Add a dark theme with the same green and gold accents",
+    "Add a 5Y timeframe to the dashboard's performance chart",
+    "Show the day's best and worst holding under the portfolio value",
+    "Add a Crypto sector with two holdings to the mock data"
+  ]
+}

@@ -1,0 +1,17 @@
+<Project Sdk="Uno.Sdk">
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-desktop;net10.0-browserwasm</TargetFrameworks>
+    <UnoSingleProject>true</UnoSingleProject>
+    <OutputType>Library</OutputType>
+    <GenerateLibraryLayout>true</GenerateLibraryLayout>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Liveline</RootNamespace>
+
+    <UnoFeatures>
+      Skia;
+      <!-- Uno 6: keeps WebAssembly on the Skia renderer (UNOB0017 otherwise). Remove on Uno 7 (UNOB0030 in libraries). -->
+      SkiaRenderer;
+    </UnoFeatures>
+  </PropertyGroup>
+</Project>
