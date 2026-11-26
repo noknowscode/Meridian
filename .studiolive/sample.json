@@ -2,7 +2,7 @@
   "$schema": "https://schemas.platform.uno/sample/v1",
   "id": "meridian",
   "displayName": "Meridian",
-  "description": "Meridian is a portfolio and market terminal dashboard for Uno Platform in an editorial style: warm cream surfaces, Instrument Serif headlines, IBM Plex Mono figures, forest green and gold accents. The dashboard shows the total portfolio value, index cards, a scrolling braille ticker tape, an animated performance chart, holdings, a sector allocation ring, intraday volume, a searchable watchlist with sparklines and expandable rows, market news and a mock trade drawer. Picking a holding swaps the chart to that stock, and Details opens a stock detail page with price, chart and volume, statistics, position, analyst ratings, financials, news and similar holdings. Charts are drawn with SkiaSharp, the main one by Liveline, a small animated line-chart library in the solution. All data is mock (live Finnhub quotes are optional with an API key). It uses MVUX, Hosting, the Toolkit and Material.",
+  "description": "Meridian is a portfolio and market terminal dashboard for Uno Platform in an editorial style: warm cream paper in Light and deep green-black in Dark, Instrument Serif headlines, IBM Plex Mono figures, forest green and gold accents. It follows the system theme and adapts from phone to desktop widths. The dashboard shows the total portfolio value, index cards, a scrolling braille ticker tape, an animated performance chart, holdings, a sector allocation ring, intraday volume, a searchable watchlist with sparklines and expandable rows, market news and a mock trade drawer. Picking a holding swaps the chart to that stock, and Details opens a stock detail page with price, chart and volume, statistics, position, analyst ratings, financials, news and similar holdings. Charts are drawn with SkiaSharp, the main one by Liveline, a small animated line-chart library in the solution. All data is mock (live Finnhub quotes are optional with an API key). It uses MVUX, Hosting, the Toolkit and Material.",
   "platforms": [
     "desktop",
     "wasm"
@@ -10,9 +10,12 @@
   "sourcePath": "Meridian/Meridian.csproj",
   "iconUrl": "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/icon.png",
   "screenshots": [
-    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/dashboard-desktop.png",
-    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/holding-chart-desktop.png",
-    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/stock-detail-desktop.png"
+    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/dashboard-light.png",
+    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/dashboard-dark.png",
+    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/stock-detail-light.png",
+    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/stock-detail-dark.png",
+    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/dashboard-phone-light.png",
+    "https://raw.githubusercontent.com/noknowscode/meridian/studio/.studiolive/screenshots/stock-detail-phone-dark.png"
   ],
   "showcase": {
     "summary": "An editorial portfolio and market terminal with animated SkiaSharp charts and mock data.",
@@ -27,7 +30,9 @@
       "Custom SkiaSharp charts: an animated line chart library (Liveline) plus sparklines, a sector ring and volume bars",
       "MVUX feeds and a search state driving the watchlist, holdings, sectors and news",
       "Micro-interactions on one timer: a braille ticker tape, springs, staggered reveals and a trade drawer",
-      "A custom editorial look over Material: own palette, Instrument Serif, IBM Plex Mono and Outfit"
+      "A custom editorial look over Material in Light and Dark: the brand in the palette roles, Instrument Serif, IBM Plex Mono and Outfit on the Material type ramp",
+      "Every async card in a FeedView with shared loading, empty and error templates, and Hot Design previews for each state",
+      "Responsive from 360 to 1920 wide with Toolkit breakpoints"
     ],
     "tags": [
       "mvux",
@@ -37,7 +42,10 @@
       "charts",
       "animation",
       "dashboard",
-      "finance"
+      "finance",
+      "dark-mode",
+      "responsive",
+      "hot-design"
     ]
   }
 }

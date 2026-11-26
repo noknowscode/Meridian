@@ -27,6 +27,7 @@ public partial class LivelineChart : UserControl
 
         Loaded += OnLoaded;
         Unloaded += OnUnloaded;
+        ActualThemeChanged += (_, _) => PushState();
     }
 
     #region DependencyProperties
@@ -214,6 +215,7 @@ public partial class LivelineChart : UserControl
     {
         _canvas.UpdateState(
             Data, Value, Theme,
+            Theme?.IsDark ?? ActualTheme == ElementTheme.Dark,
             ShowGrid, ShowBadge, ShowFill,
             Momentum,
             LerpSpeed, IsPaused, IsLoading);

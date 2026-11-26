@@ -5,7 +5,9 @@
 **What it is:** a portfolio and market terminal dashboard for Uno Platform in an editorial style, with animated SkiaSharp
 charts, a watchlist, a stock detail page and a mock trade drawer. All data is mock.
 
-![The dashboard on desktop](.studiolive/screenshots/dashboard-desktop.png)
+![The dashboard on desktop, Light](.studiolive/screenshots/dashboard-light.png)
+
+![The dashboard on desktop, Dark](.studiolive/screenshots/dashboard-dark.png)
 
 ## What's inside
 
@@ -19,12 +21,32 @@ charts, a watchlist, a stock detail page and a mock trade drawer. All data is mo
 - **Custom controls:** `BrailleRevealControl`, `RevenueBarChartControl`, `SectorRingControl`, `SparklineControl`,
   `VolumeChartControl`, `VolumeSubChartControl`.
 
-![A holding in the chart](.studiolive/screenshots/holding-chart-desktop.png)
+![The stock detail page, Light](.studiolive/screenshots/stock-detail-light.png)
 
-![The stock detail page](.studiolive/screenshots/stock-detail-desktop.png)
+<p>
+  <img src=".studiolive/screenshots/dashboard-phone-light.png" alt="The dashboard on a phone" width="260" />
+  <img src=".studiolive/screenshots/stock-detail-phone-dark.png" alt="The stock detail page on a phone, Dark" width="260" />
+</p>
 
 The data comes from `MockMarketDataService`. Set `FINNHUB_API_KEY` to fill the ticker tape and news with live Finnhub
 data; without it nothing leaves the device.
+
+## Theming, layout and previews
+
+- **Light and Dark:** the app follows the system theme. The brand sits in the Material palette roles
+  (`Themes/ColorPaletteOverride.xaml`, Light and Dark), so Studio's Themes tab rebrands it: cream paper, ink text, forest
+  green and gold in Light; deep green-black paper, cream text, lifted green and gold in Dark. Market colours (gain, loss),
+  tints and chart series live in `Themes/MeridianColors.xaml` with both themes. The SkiaSharp charts, Liveline included,
+  read their colours from these resources and redraw when the theme changes.
+- **Type and tokens:** `Themes/Typography.xaml` is the only place with font sizes: Meridian styles on the Material type
+  ramp in Instrument Serif, IBM Plex Mono and Outfit. Radii, paddings and gutters are in `Themes/Tokens.xaml`.
+- **States:** every card that loads data is an MVUX `FeedView` with shared loading, empty and error templates
+  (`Themes/FeedStates.xaml`); Retry refreshes the feed.
+- **Responsive:** Toolkit `{utu:Responsive}` breakpoints from 360 to 1920 wide. The watchlist sidebar moves under the
+  content below desktop width, cards stack on phones, and the trade drawer goes full width.
+- **Hot Design previews:** `Meridian/HotDesignPreviews/` (Debug only) has Loading, Empty, Error and Data previews for the
+  dashboard and the stock detail page, driven by `PreviewMarketDataService`, plus the trade drawer and the sector ring and
+  volume charts with sample data.
 
 ## Built with
 

@@ -14,7 +14,9 @@ public static class LineRenderer
         double[] yValues,
         double minY, double maxY,
         bool showFill,
-        ChartPalette palette)
+        float fillOpacity,
+        ChartPalette palette,
+        RenderResources res)
     {
         if (yValues.Length < 2) return;
 
@@ -24,7 +26,8 @@ public static class LineRenderer
         double range = maxY - minY;
         if (range <= 0) range = 1;
 
-        using var path = new SKPath();
+        var path = res.Line;
+        path.Reset();
         float firstX = left;
         float firstY = (float)(bottom - (yValues[0] - minY) / range * chartHeight);
         path.MoveTo(firstX, firstY);
@@ -44,37 +47,27 @@ public static class LineRenderer
         // Gradient fill
         if (showFill)
         {
-            using var fillPath = new SKPath(path);
-            float lastX = right;
-            fillPath.LineTo(lastX, bottom);
+            var fillPath = res.Area;
+            fillPath.Reset();
+            fillPath.AddPath(path);
+            fillPath.LineTo(right, bottom);
             fillPath.LineTo(firstX, bottom);
             fillPath.Close();
 
-            using var fillPaint = new SKPaint
-            {
-                IsAntialias = true,
-                Style = SKPaintStyle.Fill,
-                Shader = SKShader.CreateLinearGradient(
-                    new SKPoint(0, top),
-                    new SKPoint(0, bottom),
-                    new[] { palette.FillTop, palette.FillBottom },
-                    null,
-                    SKShaderTileMode.Clamp)
-            };
-
+            // Gradient built once at the densest fill; the paint alpha scales it (Weight Whisper)
+            const float MaxFillOpacity = 1.5f;
+            var denseTop = ColorHelper.WithAlpha(palette.FillTop, (byte)Math.Min(255, palette.FillTop.Alpha * MaxFillOpacity));
+            var fillPaint = res.Fill;
+            fillPaint.Shader = res.FillShader(denseTop, palette.FillBottom, top, bottom);
+            fillPaint.Color = SKColors.White.WithAlpha((byte)Math.Clamp(255 * fillOpacity / MaxFillOpacity, 0, 255));
             canvas.DrawPath(fillPath, fillPaint);
+            fillPaint.Shader = null;
         }
 
         // Line stroke
-        using var linePaint = new SKPaint
-        {
-            Color = palette.LineColor,
-            StrokeWidth = 2.5f,
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeCap = SKStrokeCap.Round,
-            StrokeJoin = SKStrokeJoin.Round
-        };
+        var linePaint = res.Stroke;
+        linePaint.Color = palette.LineColor;
+        linePaint.StrokeWidth = 2.5f;
 
         canvas.DrawPath(path, linePaint);
     }

@@ -1,203 +1,352 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!--
+    Meridian buttons: flat editorial chrome (hairline border, tint fills) on two shared templates.
+    Font sizes for button labels live here, next to the type ramp in Typography.xaml.
+  -->
 
-    <!-- Accent button: gold border, accent@6% bg, accent text (TRADE buttons) -->
-    <Style x:Key="MeridianAccentButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="{StaticResource MeridianAccentBgTintBrush}" />
-        <Setter Property="Foreground" Value="{StaticResource MeridianAccentBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource MeridianAccentBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Padding" Value="20,8" />
-        <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
-                                <VisualState x:Name="PointerOver">
-                                    <VisualState.Setters>
-                                        <Setter Target="RootBorder.Background" Value="{StaticResource MeridianAccentBgTintBrush}" />
-                                        <Setter Target="RootBorder.Opacity" Value="0.85" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                                <VisualState x:Name="Pressed">
-                                    <VisualState.Setters>
-                                        <Setter Target="RootBorder.Opacity" Value="0.7" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="Center"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          FontFamily="{TemplateBinding FontFamily}"
-                                          FontSize="{TemplateBinding FontSize}"
-                                          FontWeight="{TemplateBinding FontWeight}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
+  <!-- Hover fills the surface (outline and ghost buttons) -->
+  <ControlTemplate x:Key="MeridianHoverFillButtonTemplate" TargetType="Button">
+    <Border x:Name="RootBorder"
+            Background="{TemplateBinding Background}"
+            BorderBrush="{TemplateBinding BorderBrush}"
+            BorderThickness="{TemplateBinding BorderThickness}"
+            CornerRadius="{TemplateBinding CornerRadius}"
+            Padding="{TemplateBinding Padding}">
+      <VisualStateManager.VisualStateGroups>
+        <VisualStateGroup x:Name="CommonStates">
+          <VisualState x:Name="Normal" />
+          <VisualState x:Name="PointerOver">
+            <VisualState.Setters>
+              <Setter Target="RootBorder.Background" Value="{ThemeResource MeridianSurfaceHoverBrush}" />
+            </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="Pressed">
+            <VisualState.Setters>
+              <Setter Target="RootBorder.Background" Value="{ThemeResource SurfaceVariantBrush}" />
+            </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="Disabled">
+            <VisualState.Setters>
+              <Setter Target="RootBorder.Opacity" Value="0.5" />
+            </VisualState.Setters>
+          </VisualState>
+        </VisualStateGroup>
+      </VisualStateManager.VisualStateGroups>
+      <ContentPresenter Content="{TemplateBinding Content}"
+                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalContentAlignment="Center"
+                        Foreground="{TemplateBinding Foreground}"
+                        FontFamily="{TemplateBinding FontFamily}"
+                        FontSize="{TemplateBinding FontSize}"
+                        FontWeight="{TemplateBinding FontWeight}" />
+    </Border>
+  </ControlTemplate>
 
-    <!-- Ghost button: transparent bg, border, muted text (Back, View Chart) -->
-    <Style x:Key="MeridianGhostButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource MeridianTextMutedBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource MeridianBorderBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="8" />
-        <Setter Property="Padding" Value="16,8" />
-        <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
-                                <VisualState x:Name="PointerOver">
-                                    <VisualState.Setters>
-                                        <Setter Target="RootBorder.Background" Value="{StaticResource MeridianSurfaceHoverBrush}" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                                <VisualState x:Name="Pressed">
-                                    <VisualState.Setters>
-                                        <Setter Target="RootBorder.Background" Value="{StaticResource MeridianSurfaceTintedBrush}" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="Center"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          FontFamily="{TemplateBinding FontFamily}"
-                                          FontSize="{TemplateBinding FontSize}"
-                                          FontWeight="{TemplateBinding FontWeight}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
+  <!-- Hover fades the whole button (tinted and filled buttons keep their fill) -->
+  <ControlTemplate x:Key="MeridianHoverFadeButtonTemplate" TargetType="Button">
+    <Border x:Name="RootBorder"
+            Background="{TemplateBinding Background}"
+            BorderBrush="{TemplateBinding BorderBrush}"
+            BorderThickness="{TemplateBinding BorderThickness}"
+            CornerRadius="{TemplateBinding CornerRadius}"
+            Padding="{TemplateBinding Padding}">
+      <VisualStateManager.VisualStateGroups>
+        <VisualStateGroup x:Name="CommonStates">
+          <VisualState x:Name="Normal" />
+          <VisualState x:Name="PointerOver">
+            <VisualState.Setters>
+              <Setter Target="RootBorder.Opacity" Value="0.85" />
+            </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="Pressed">
+            <VisualState.Setters>
+              <Setter Target="RootBorder.Opacity" Value="0.7" />
+            </VisualState.Setters>
+          </VisualState>
+          <VisualState x:Name="Disabled">
+            <VisualState.Setters>
+              <Setter Target="RootBorder.Opacity" Value="0.6" />
+            </VisualState.Setters>
+          </VisualState>
+        </VisualStateGroup>
+      </VisualStateManager.VisualStateGroups>
+      <ContentPresenter Content="{TemplateBinding Content}"
+                        ContentTemplate="{TemplateBinding ContentTemplate}"
+                        HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                        VerticalContentAlignment="Center"
+                        Foreground="{TemplateBinding Foreground}"
+                        FontFamily="{TemplateBinding FontFamily}"
+                        FontSize="{TemplateBinding FontSize}"
+                        FontWeight="{TemplateBinding FontWeight}" />
+    </Border>
+  </ControlTemplate>
 
-    <!-- Loss button: loss border, transparent bg, loss text (SELL ALL) -->
-    <Style x:Key="MeridianLossButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource MeridianLossBrush}" />
-        <Setter Property="BorderBrush" Value="{StaticResource MeridianLossBrush}" />
-        <Setter Property="BorderThickness" Value="1" />
-        <Setter Property="CornerRadius" Value="10" />
-        <Setter Property="Padding" Value="20,10" />
-        <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="Bold" />
-        <Setter Property="HorizontalAlignment" Value="Stretch" />
-        <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="{TemplateBinding BorderThickness}"
-                            CornerRadius="{TemplateBinding CornerRadius}"
-                            Padding="{TemplateBinding Padding}">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
-                                <VisualState x:Name="PointerOver">
-                                    <VisualState.Setters>
-                                        <Setter Target="RootBorder.Background" Value="{StaticResource MeridianLossBgTintBrush}" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                                <VisualState x:Name="Pressed">
-                                    <VisualState.Setters>
-                                        <Setter Target="RootBorder.Background" Value="{StaticResource MeridianLossBgTintBrush}" />
-                                        <Setter Target="RootBorder.Opacity" Value="0.7" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                        <ContentPresenter Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                          VerticalContentAlignment="Center"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          FontFamily="{TemplateBinding FontFamily}"
-                                          FontSize="{TemplateBinding FontSize}"
-                                          FontWeight="{TemplateBinding FontWeight}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
+  <!-- Accent button: gold hairline, gold tint, gold text (TRADE) -->
+  <Style x:Key="MeridianAccentButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="{ThemeResource MeridianAccentBgTintBrush}" />
+    <Setter Property="Foreground" Value="{ThemeResource MeridianAccentTextBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource SecondaryBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource MeridianControlCornerRadius}" />
+    <Setter Property="Padding" Value="20,8" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFadeButtonTemplate}" />
+  </Style>
 
-    <!-- Chromeless back button: no border, no bg, just text+icon -->
-    <Style x:Key="MeridianBackButtonStyle" TargetType="Button">
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="Foreground" Value="{StaticResource MeridianTextMutedBrush}" />
-        <Setter Property="BorderThickness" Value="0" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
-        <Setter Property="FontSize" Value="12" />
-        <Setter Property="FontWeight" Value="SemiBold" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="Button">
-                    <Border x:Name="RootBorder"
-                            Background="{TemplateBinding Background}"
-                            Padding="{TemplateBinding Padding}">
-                        <VisualStateManager.VisualStateGroups>
-                            <VisualStateGroup x:Name="CommonStates">
-                                <VisualState x:Name="Normal" />
-                                <VisualState x:Name="PointerOver">
-                                    <VisualState.Setters>
-                                        <Setter Target="ContentRoot.Foreground" Value="{StaticResource MeridianTextPrimaryBrush}" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                                <VisualState x:Name="Pressed">
-                                    <VisualState.Setters>
-                                        <Setter Target="ContentRoot.Foreground" Value="{StaticResource MeridianTextPrimaryBrush}" />
-                                        <Setter Target="RootBorder.Opacity" Value="0.7" />
-                                    </VisualState.Setters>
-                                </VisualState>
-                            </VisualStateGroup>
-                        </VisualStateManager.VisualStateGroups>
-                        <ContentPresenter x:Name="ContentRoot"
-                                          Content="{TemplateBinding Content}"
-                                          ContentTemplate="{TemplateBinding ContentTemplate}"
-                                          Foreground="{TemplateBinding Foreground}"
-                                          FontFamily="{TemplateBinding FontFamily}"
-                                          FontSize="{TemplateBinding FontSize}"
-                                          FontWeight="{TemplateBinding FontWeight}" />
-                    </Border>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
+  <!-- Ghost button: hairline, muted text (Watchlist toggle) -->
+  <Style x:Key="MeridianGhostButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource OnSurfaceVariantBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource OutlineVariantBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource MeridianControlCornerRadius}" />
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFillButtonTemplate}" />
+  </Style>
 
+  <!-- Loss button: loss hairline and text (SELL ALL) -->
+  <Style x:Key="MeridianLossButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource MeridianLossBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource MeridianLossBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="20,10" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="RootBorder"
+                  Background="{TemplateBinding Background}"
+                  BorderBrush="{TemplateBinding BorderBrush}"
+                  BorderThickness="{TemplateBinding BorderThickness}"
+                  CornerRadius="{TemplateBinding CornerRadius}"
+                  Padding="{TemplateBinding Padding}">
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal" />
+                <VisualState x:Name="PointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="RootBorder.Background" Value="{ThemeResource MeridianLossBgTintBrush}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pressed">
+                  <VisualState.Setters>
+                    <Setter Target="RootBorder.Background" Value="{ThemeResource MeridianLossBgTintBrush}" />
+                    <Setter Target="RootBorder.Opacity" Value="0.7" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <ContentPresenter Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              HorizontalContentAlignment="{TemplateBinding HorizontalContentAlignment}"
+                              VerticalContentAlignment="Center"
+                              Foreground="{TemplateBinding Foreground}"
+                              FontFamily="{TemplateBinding FontFamily}"
+                              FontSize="{TemplateBinding FontSize}"
+                              FontWeight="{TemplateBinding FontWeight}" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Chromeless text button (Back to Dashboard, Read more, links) -->
+  <Style x:Key="MeridianBackButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource OnSurfaceVariantBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Template">
+      <Setter.Value>
+        <ControlTemplate TargetType="Button">
+          <Border x:Name="RootBorder"
+                  Background="{TemplateBinding Background}"
+                  Padding="{TemplateBinding Padding}">
+            <VisualStateManager.VisualStateGroups>
+              <VisualStateGroup x:Name="CommonStates">
+                <VisualState x:Name="Normal" />
+                <VisualState x:Name="PointerOver">
+                  <VisualState.Setters>
+                    <Setter Target="ContentRoot.Foreground" Value="{ThemeResource OnSurfaceBrush}" />
+                  </VisualState.Setters>
+                </VisualState>
+                <VisualState x:Name="Pressed">
+                  <VisualState.Setters>
+                    <Setter Target="ContentRoot.Foreground" Value="{ThemeResource OnSurfaceBrush}" />
+                    <Setter Target="RootBorder.Opacity" Value="0.7" />
+                  </VisualState.Setters>
+                </VisualState>
+              </VisualStateGroup>
+            </VisualStateManager.VisualStateGroups>
+            <ContentPresenter x:Name="ContentRoot"
+                              Content="{TemplateBinding Content}"
+                              ContentTemplate="{TemplateBinding ContentTemplate}"
+                              Foreground="{TemplateBinding Foreground}"
+                              FontFamily="{TemplateBinding FontFamily}"
+                              FontSize="{TemplateBinding FontSize}"
+                              FontWeight="{TemplateBinding FontWeight}" />
+          </Border>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <!-- Accent text link (Read more, Website) -->
+  <Style x:Key="MeridianLinkButtonStyle" TargetType="Button" BasedOn="{StaticResource MeridianBackButtonStyle}">
+    <Setter Property="Foreground" Value="{ThemeResource MeridianAccentTextBrush}" />
+  </Style>
+
+  <!-- Stock detail timeframe (1D ... ALL): chromeless, active one is recoloured in code -->
+  <Style x:Key="MeridianTimeframeButtonStyle" TargetType="Button" BasedOn="{StaticResource MeridianBackButtonStyle}">
+    <Setter Property="Padding" Value="10,4" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="Foreground" Value="{ThemeResource MeridianTextSubtleBrush}" />
+  </Style>
+
+  <!-- Dashboard timeframe chip (ink-spread selector) -->
+  <Style x:Key="MeridianChipButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource MeridianTextSubtleBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource MeridianChipCornerRadius}" />
+    <Setter Property="Padding" Value="8,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFadeButtonTemplate}" />
+  </Style>
+
+  <!-- Segmented toggle (Line/Area, Annual/Quarterly) inside a SurfaceVariant track -->
+  <Style x:Key="MeridianSegmentButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource MeridianTextSubtleBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource MeridianChipCornerRadius}" />
+    <Setter Property="Padding" Value="12,4" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="SemiBold" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFadeButtonTemplate}" />
+  </Style>
+  <Style x:Key="MeridianSegmentButtonLargeStyle" TargetType="Button" BasedOn="{StaticResource MeridianSegmentButtonStyle}">
+    <Setter Property="Padding" Value="12,5" />
+    <Setter Property="FontSize" Value="11" />
+  </Style>
+
+  <!-- Small pill (DETAILS / TRADE in the chart header) -->
+  <Style x:Key="MeridianPillButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource OnSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource OutlineVariantBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource MeridianChipCornerRadius}" />
+    <Setter Property="Padding" Value="10,0" />
+    <Setter Property="Height" Value="22" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="VerticalAlignment" Value="Center" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="10" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFillButtonTemplate}" />
+  </Style>
+  <Style x:Key="MeridianPillAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource MeridianPillButtonStyle}">
+    <Setter Property="Background" Value="{ThemeResource MeridianAccentBgTintBrush}" />
+    <Setter Property="Foreground" Value="{ThemeResource MeridianAccentTextBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource SecondaryBrush}" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFadeButtonTemplate}" />
+  </Style>
+
+  <!-- Outline action (watchlist row actions, quick-select quantities, order types) -->
+  <Style x:Key="MeridianOutlineButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource OnSurfaceBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource OutlineVariantBrush}" />
+    <Setter Property="BorderThickness" Value="1" />
+    <Setter Property="CornerRadius" Value="{StaticResource MeridianControlCornerRadius}" />
+    <Setter Property="Padding" Value="14,6" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="11" />
+    <Setter Property="FontWeight" Value="Medium" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFillButtonTemplate}" />
+  </Style>
+  <Style x:Key="MeridianOutlineAccentButtonStyle" TargetType="Button" BasedOn="{StaticResource MeridianOutlineButtonStyle}">
+    <Setter Property="Background" Value="{ThemeResource MeridianAccentBgTintBrush}" />
+    <Setter Property="Foreground" Value="{ThemeResource MeridianAccentTextBrush}" />
+    <Setter Property="BorderBrush" Value="{ThemeResource SecondaryBrush}" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFadeButtonTemplate}" />
+  </Style>
+  <!-- Order type (Market / Limit / Stop): selection recoloured in code -->
+  <Style x:Key="MeridianOptionButtonStyle" TargetType="Button" BasedOn="{StaticResource MeridianOutlineButtonStyle}">
+    <Setter Property="Padding" Value="16,8" />
+    <Setter Property="FontSize" Value="12" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFadeButtonTemplate}" />
+  </Style>
+
+  <!-- Square icon button (back arrow, close) -->
+  <Style x:Key="MeridianIconButtonStyle" TargetType="Button" BasedOn="{StaticResource MeridianOutlineButtonStyle}">
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="Width" Value="32" />
+    <Setter Property="Height" Value="32" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+  </Style>
+
+  <!-- Buy / Sell segment in the trade drawer -->
+  <Style x:Key="MeridianSideButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource MeridianTextSubtleBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="10" />
+    <Setter Property="Padding" Value="0,10" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="13" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFadeButtonTemplate}" />
+  </Style>
+
+  <!-- Full-width submit (trade drawer), fill recoloured by side in code -->
+  <Style x:Key="MeridianSubmitButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="{ThemeResource MeridianChartMutedBrush}" />
+    <Setter Property="Foreground" Value="{ThemeResource SurfaceBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource MeridianTileCornerRadius}" />
+    <Setter Property="Padding" Value="0,14" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Center" />
+    <Setter Property="FontFamily" Value="{StaticResource OutfitFont}" />
+    <Setter Property="FontSize" Value="14" />
+    <Setter Property="FontWeight" Value="Bold" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFadeButtonTemplate}" />
+  </Style>
 </ResourceDictionary>

@@ -19,7 +19,8 @@ public static class BadgeRenderer
         double currentValue,
         double badgeY,
         double minY, double maxY,
-        ChartPalette palette)
+        ChartPalette palette,
+        RenderResources res)
     {
         var (_, right, top, bottom) = GridRenderer.GetChartArea(width, height);
         float chartHeight = bottom - top;
@@ -31,13 +32,9 @@ public static class BadgeRenderer
 
         string text = FormatBadgeValue(currentValue);
 
-        using var textFont = new SKFont(SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Bold), 12f);
-
-        using var textPaint = new SKPaint
-        {
-            Color = palette.BadgeText,
-            IsAntialias = true
-        };
+        var textFont = res.BadgeFont;
+        var textPaint = res.Text;
+        textPaint.Color = palette.BadgeText;
 
         float textWidth = textFont.MeasureText(text);
         float badgeWidth = textWidth + BadgePaddingH * 2;
@@ -50,15 +47,9 @@ public static class BadgeRenderer
         float maxBx = width - badgeWidth - BadgeMarginRight;
         bx = Math.Min(bx, maxBx);
 
-        using var bgPaint = new SKPaint
-        {
-            Color = palette.BadgeBg,
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill
-        };
-
-        var rect = new SKRoundRect(new SKRect(bx, by, bx + badgeWidth, by + BadgeHeight), BadgeRadius);
-        canvas.DrawRoundRect(rect, bgPaint);
+        var bgPaint = res.Fill;
+        bgPaint.Color = palette.BadgeBg;
+        canvas.DrawRoundRect(new SKRect(bx, by, bx + badgeWidth, by + BadgeHeight), BadgeRadius, BadgeRadius, bgPaint);
 
         canvas.DrawText(text, bx + badgeWidth / 2, y + 4.5f, SKTextAlign.Center, textFont, textPaint);
     }

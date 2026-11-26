@@ -1,25 +1,31 @@
+using Meridian.Helpers;
 using SkiaSharp;
 using SkiaSharp.Views.Windows;
 
 namespace Meridian.Controls;
 
-public sealed class SectorRingControl : SKXamlCanvas
+public sealed class SectorRingControl : ThemedCanvas
 {
-    // ── Theme colors ──────────────────────────────────────────────────
-    private static readonly SKColor ColorTextPrimary = new(0x1A, 0x1A, 0x2E);
-    private static readonly SKColor ColorTextMuted = new(0x8A, 0x8A, 0x8A);
-    private static readonly SKColor ColorHighlight = new(0x2D, 0x6A, 0x4F, 15);
+    // ── Theme colors (resolved from resources in ApplyTheme) ──────────
+    private SKColor _textPrimary;
+    private SKColor _textMuted;
+    private readonly SKColor[] _series = new SKColor[5];
 
     // ── Dependency properties ─────────────────────────────────────────
     public static readonly DependencyProperty SectorsProperty =
-        DependencyProperty.Register(nameof(Sectors), typeof(IList<Sector>),
+        DependencyProperty.Register(nameof(Sectors), typeof(object),
             typeof(SectorRingControl), new PropertyMetadata(null, OnDataChanged));
 
-    public IList<Sector>? Sectors
+    /// <summary>The items: any enumerable of <see cref="Sector"/>, including the collection view a FeedView hands over.</summary>
+    public object? Sectors
     {
-        get => (IList<Sector>?)GetValue(SectorsProperty);
+        get => GetValue(SectorsProperty);
         set => SetValue(SectorsProperty, value);
     }
+
+    private IReadOnlyList<Sector> _sectors = [];
+    private string[] _pctLabels = [];
+    private string _countLabel = "0";
 
     // ── Hover state ───────────────────────────────────────────────────
     private int _hoveredIndex = -1;
@@ -59,7 +65,39 @@ public sealed class SectorRingControl : SKXamlCanvas
     }
 
     private static void OnDataChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-        => ((SectorRingControl)d).Invalidate();
+    {
+        var ring = (SectorRingControl)d;
+        if (e.OldValue is System.Collections.Specialized.INotifyCollectionChanged oldItems)
+            oldItems.CollectionChanged -= ring.OnItemsChanged;
+        if (e.NewValue is System.Collections.Specialized.INotifyCollectionChanged newItems)
+            newItems.CollectionChanged += ring.OnItemsChanged;
+        ring.ReadItems();
+    }
+
+    private void OnItemsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => ReadItems();
+
+    private void ReadItems()
+    {
+        _sectors = (GetValue(SectorsProperty) as System.Collections.IEnumerable)?.OfType<Sector>().ToList() ?? [];
+        _pctLabels = _sectors.Select(s => $"{s.Pct:F1}%").ToArray();
+        _countLabel = _sectors.Count.ToString(System.Globalization.CultureInfo.CurrentCulture);
+        Invalidate();
+    }
+
+    protected override void ApplyTheme()
+    {
+        _textPrimary = ThemeLookup.Sk(this, "OnSurfaceColor");
+        _textMuted = ThemeLookup.Sk(this, "OnSurfaceVariantColor");
+        for (var i = 0; i < _series.Length; i++)
+        {
+            _series[i] = ThemeLookup.Sk(this, $"MeridianChartSeries{i + 1}Color");
+        }
+        _centerTextPaint.Color = _textPrimary;
+        _centerSubPaint.Color = _textMuted;
+        _highlightPaint.Color = ThemeLookup.Sk(this, "MeridianGainColor").WithAlpha(15);
+    }
+
+    private SKColor SeriesColor(int index) => _series[index % _series.Length];
 
     public SectorRingControl()
     {
@@ -72,14 +110,14 @@ public sealed class SectorRingControl : SKXamlCanvas
         };
 
         // Center text paints
-        _centerTextPaint = new SKPaint { IsAntialias = true, Color = ColorTextPrimary };
-        _centerSubPaint = new SKPaint { IsAntialias = true, Color = ColorTextMuted };
+        _centerTextPaint = new SKPaint { IsAntialias = true };
+        _centerSubPaint = new SKPaint { IsAntialias = true };
 
         // Legend paints (color/alpha set per row)
         _swatchPaint = new SKPaint { IsAntialias = true };
-        _legendNamePaint = new SKPaint { IsAntialias = true, Color = ColorTextPrimary };
-        _legendPctPaint = new SKPaint { IsAntialias = true, Color = ColorTextMuted };
-        _highlightPaint = new SKPaint { IsAntialias = true, Color = ColorHighlight, Style = SKPaintStyle.Fill };
+        _legendNamePaint = new SKPaint { IsAntialias = true };
+        _legendPctPaint = new SKPaint { IsAntialias = true };
+        _highlightPaint = new SKPaint { IsAntialias = true, Style = SKPaintStyle.Fill };
 
         // Fonts
         var outfitSemiBold = SKTypeface.FromFamilyName("Outfit", SKFontStyleWeight.SemiBold, SKFontStyleWidth.Normal, SKFontStyleSlant.Upright);
@@ -153,8 +191,8 @@ public sealed class SectorRingControl : SKXamlCanvas
         var canvas = e.Surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
-        var sectors = Sectors;
-        if (sectors is null || sectors.Count == 0) return;
+        var sectors = _sectors;
+        if (sectors.Count == 0) return;
 
         var w = e.Info.Width;
         var h = e.Info.Height;
@@ -165,7 +203,9 @@ public sealed class SectorRingControl : SKXamlCanvas
         var scale = (float)(w / actualWidth);
 
         // Donut dimensions
-        var ringSize = Math.Min(w * 0.42f, h * 0.8f);
+        // Compact layout on phone widths so the legend names and percentages don't collide
+        var compact = w / scale < 400;
+        var ringSize = Math.Min(w * (compact ? 0.32f : 0.42f), h * 0.8f);
         var centerX = ringSize / 2 + 20;
         var centerY = h / 2f;
         var outerRadius = ringSize / 2f;
@@ -180,7 +220,7 @@ public sealed class SectorRingControl : SKXamlCanvas
         {
             var sector = sectors[i];
             var sweepAngle = (float)(sector.Pct / 100.0 * 360.0);
-            var color = SKColor.Parse(sector.ColorHex);
+            var color = SeriesColor(i);
             var isHovered = i == _hoveredIndex;
 
             var expand = isHovered ? 4f : 0f;
@@ -213,7 +253,7 @@ public sealed class SectorRingControl : SKXamlCanvas
         {
             var hoveredSector = sectors[_hoveredIndex];
             // Data point above (Instrument Serif)
-            canvas.DrawText($"{hoveredSector.Pct:F1}%", centerX, centerY - 4,
+            canvas.DrawText(_pctLabels[_hoveredIndex], centerX, centerY - 4,
                 SKTextAlign.Center, _centerFontHoveredSerif, _centerTextPaint);
             // Category name below
             canvas.DrawText(hoveredSector.Name, centerX, centerY + 12,
@@ -221,7 +261,7 @@ public sealed class SectorRingControl : SKXamlCanvas
         }
         else
         {
-            canvas.DrawText($"{sectors.Count}", centerX, centerY - 4,
+            canvas.DrawText(_countLabel, centerX, centerY - 4,
                 SKTextAlign.Center, _centerFontDefault, _centerTextPaint);
             canvas.DrawText("SECTORS", centerX, centerY + 12,
                 SKTextAlign.Center, _subFontDefault, _centerSubPaint);
@@ -229,7 +269,7 @@ public sealed class SectorRingControl : SKXamlCanvas
 
         // Legend (right side) — more spacing between rows
         var legendSpacing = 30f;
-        var legendX = centerX + outerRadius + 36;
+        var legendX = centerX + outerRadius + (compact ? 20 : 36);
         _legendX = legendX / scale;
         var legendY = centerY - (sectors.Count * legendSpacing / 2f);
 
@@ -241,7 +281,7 @@ public sealed class SectorRingControl : SKXamlCanvas
         for (int i = 0; i < sectors.Count; i++)
         {
             var sector = sectors[i];
-            var color = SKColor.Parse(sector.ColorHex);
+            var color = SeriesColor(i);
             var isHovered = i == _hoveredIndex;
             var alpha = (_hoveredIndex >= 0 && !isHovered) ? (byte)90 : (byte)255;
 
@@ -273,11 +313,11 @@ public sealed class SectorRingControl : SKXamlCanvas
             }
 
             var nameFont = isHovered ? _legendNameFontBold : _legendNameFontNormal;
-            _legendNamePaint.Color = ColorTextPrimary.WithAlpha(alpha);
+            _legendNamePaint.Color = _textPrimary.WithAlpha(alpha);
             canvas.DrawText(sector.Name, legendX + 16, rowY + 3, SKTextAlign.Left, nameFont, _legendNamePaint);
 
-            _legendPctPaint.Color = ColorTextMuted.WithAlpha(alpha);
-            canvas.DrawText($"{sector.Pct:F1}%", w - 10, rowY + 3, SKTextAlign.Right, _legendPctFont, _legendPctPaint);
+            _legendPctPaint.Color = _textMuted.WithAlpha(alpha);
+            canvas.DrawText(_pctLabels[i], w - 10, rowY + 3, SKTextAlign.Right, _legendPctFont, _legendPctPaint);
 
             _legendYPositions.Add(legendY / scale);
             legendY += legendSpacing;

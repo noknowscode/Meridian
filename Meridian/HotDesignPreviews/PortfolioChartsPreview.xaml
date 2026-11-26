@@ -1,0 +1,12 @@
+<hd:Preview x:Class="Meridian.HotDesignPreviews.PortfolioChartsPreview"
+            xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+            xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+            xmlns:controls="using:Meridian.Controls"
+            xmlns:hd="using:Uno.UI.HotDesign">
+  <StackPanel Spacing="20" Padding="24" Background="{ThemeResource SurfaceBrush}" Width="480">
+    <TextBlock Text="SECTOR ALLOCATION" Style="{StaticResource SectionLabel}" />
+    <controls:SectorRingControl Sectors="{Binding Sectors}" />
+    <TextBlock Text="VOLUME PROFILE" Style="{StaticResource SectionLabel}" />
+    <controls:VolumeChartControl VolumeData="{Binding Volume}" />
+  </StackPanel>
+</hd:Preview>

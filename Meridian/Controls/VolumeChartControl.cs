@@ -1,26 +1,27 @@
+using Meridian.Helpers;
 using SkiaSharp;
 using SkiaSharp.Views.Windows;
 
 namespace Meridian.Controls;
 
-public sealed class VolumeChartControl : SKXamlCanvas
+public sealed class VolumeChartControl : ThemedCanvas
 {
-    // ── Theme colors ──────────────────────────────────────────────────
-    private static readonly SKColor ColorTextPrimary = new(0x1A, 0x1A, 0x2E);
-    private static readonly SKColor ColorTextSubtle = new(0xC4, 0xC0, 0xB8);
-    private static readonly SKColor ColorBorder = new(0xE8, 0xE4, 0xDE);
-    private static readonly SKColor ColorAccent = new(0xC9, 0xA9, 0x6E);
-
     // ── Dependency properties ─────────────────────────────────────────
     public static readonly DependencyProperty VolumeDataProperty =
-        DependencyProperty.Register(nameof(VolumeData), typeof(IList<VolumeBar>),
+        DependencyProperty.Register(nameof(VolumeData), typeof(object),
             typeof(VolumeChartControl), new PropertyMetadata(null, OnDataChanged));
 
-    public IList<VolumeBar>? VolumeData
+    /// <summary>The items: any enumerable of <see cref="VolumeBar"/>, including the collection view a FeedView hands over.</summary>
+    public object? VolumeData
     {
-        get => (IList<VolumeBar>?)GetValue(VolumeDataProperty);
+        get => GetValue(VolumeDataProperty);
         set => SetValue(VolumeDataProperty, value);
     }
+
+    private IReadOnlyList<VolumeBar> _data = [];
+    private string[] _hourLabels = [];
+    private readonly List<SKPoint> _envelopePoints = new();
+    private readonly SKPath _envelopePath = new();
 
     // ── Hover state ───────────────────────────────────────────────────
     private int _hoveredBar = -1;
@@ -44,7 +45,39 @@ public sealed class VolumeChartControl : SKXamlCanvas
     private readonly SKFont _tipFont;
 
     private static void OnDataChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
-        => ((VolumeChartControl)d).Invalidate();
+    {
+        var chart = (VolumeChartControl)d;
+        if (e.OldValue is System.Collections.Specialized.INotifyCollectionChanged oldItems)
+            oldItems.CollectionChanged -= chart.OnItemsChanged;
+        if (e.NewValue is System.Collections.Specialized.INotifyCollectionChanged newItems)
+            newItems.CollectionChanged += chart.OnItemsChanged;
+        chart.ReadItems();
+    }
+
+    private void OnItemsChanged(object? sender, System.Collections.Specialized.NotifyCollectionChangedEventArgs e) => ReadItems();
+
+    private void ReadItems()
+    {
+        _data = (GetValue(VolumeDataProperty) as System.Collections.IEnumerable)?.OfType<VolumeBar>().ToList() ?? [];
+        _hourLabels = Enumerable.Range(0, _data.Count).Select(i => $"{i}:00").ToArray();
+        Invalidate();
+    }
+
+    protected override void ApplyTheme()
+    {
+        var accent = ThemeLookup.Sk(this, "MeridianAccentColor");
+        var subtle = ThemeLookup.Sk(this, "MeridianChartLabelColor");
+        _gridPaint.Color = ThemeLookup.Sk(this, "OutlineVariantColor");
+        _zonePaint.Color = accent.WithAlpha(12);
+        _barPaintHigh.Color = accent.WithAlpha(180);
+        _barPaintNormal.Color = ThemeLookup.Sk(this, "OutlineColor").WithAlpha(180);
+        _envelopePaint.Color = accent.WithAlpha(120);
+        _labelPaint.Color = subtle;
+        _crosshairPaint.Color = accent.WithAlpha(150);
+        _dotPaint.Color = accent;
+        _tipBgPaint.Color = ThemeLookup.Sk(this, "MeridianTooltipBackgroundColor");
+        _tipTextPaint.Color = ThemeLookup.Sk(this, "MeridianTooltipForegroundColor");
+    }
 
     public VolumeChartControl()
     {
@@ -53,7 +86,6 @@ public sealed class VolumeChartControl : SKXamlCanvas
         {
             IsAntialias = true,
             Style = SKPaintStyle.Stroke,
-            Color = ColorBorder,
             StrokeWidth = 1,
             PathEffect = SKPathEffect.CreateDash(new[] { 4f, 4f }, 0),
         };
@@ -62,20 +94,17 @@ public sealed class VolumeChartControl : SKXamlCanvas
         _zonePaint = new SKPaint
         {
             IsAntialias = true,
-            Color = ColorAccent.WithAlpha(12),
         };
 
         // Bar paints
         _barPaintHigh = new SKPaint
         {
             IsAntialias = true,
-            Color = ColorAccent.WithAlpha(180),
         };
 
         _barPaintNormal = new SKPaint
         {
             IsAntialias = true,
-            Color = ColorTextSubtle.WithAlpha(180),
         };
 
         // Envelope line
@@ -83,7 +112,6 @@ public sealed class VolumeChartControl : SKXamlCanvas
         {
             IsAntialias = true,
             Style = SKPaintStyle.Stroke,
-            Color = ColorAccent.WithAlpha(120),
             StrokeWidth = 1.5f,
         };
 
@@ -91,7 +119,6 @@ public sealed class VolumeChartControl : SKXamlCanvas
         _labelPaint = new SKPaint
         {
             IsAntialias = true,
-            Color = ColorTextSubtle,
         };
 
         // Crosshair
@@ -99,7 +126,6 @@ public sealed class VolumeChartControl : SKXamlCanvas
         {
             IsAntialias = true,
             Style = SKPaintStyle.Stroke,
-            Color = ColorAccent.WithAlpha(150),
             StrokeWidth = 1,
             PathEffect = SKPathEffect.CreateDash(new[] { 3f, 3f }, 0),
         };
@@ -108,20 +134,17 @@ public sealed class VolumeChartControl : SKXamlCanvas
         _dotPaint = new SKPaint
         {
             IsAntialias = true,
-            Color = ColorAccent,
         };
 
         // Tooltip
         _tipBgPaint = new SKPaint
         {
             IsAntialias = true,
-            Color = ColorTextPrimary,
         };
 
         _tipTextPaint = new SKPaint
         {
             IsAntialias = true,
-            Color = SKColors.White,
         };
 
         _labelFont = new SKFont(SKTypeface.FromFamilyName("Outfit"), 9);
@@ -135,8 +158,8 @@ public sealed class VolumeChartControl : SKXamlCanvas
 
     private void OnPointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
     {
-        var data = VolumeData;
-        if (data is null || data.Count == 0 || _barGap == 0) return;
+        var data = _data;
+        if (data.Count == 0 || _barGap == 0) return;
 
         var pos = e.GetCurrentPoint(this).Position;
         var actualWidth = ActualWidth > 0 ? ActualWidth : 1;
@@ -154,8 +177,8 @@ public sealed class VolumeChartControl : SKXamlCanvas
         var canvas = e.Surface.Canvas;
         canvas.Clear(SKColors.Transparent);
 
-        var data = VolumeData;
-        if (data is null || data.Count == 0) return;
+        var data = _data;
+        if (data.Count == 0) return;
 
         var w = e.Info.Width;
         var h = e.Info.Height;
@@ -166,7 +189,8 @@ public sealed class VolumeChartControl : SKXamlCanvas
         var chartH = h - padding.Top - padding.Bottom;
         if (chartW <= 0 || chartH <= 0) return;
 
-        var maxVol = data.Max(d => d.Volume);
+        var maxVol = 0;
+        for (var i = 0; i < data.Count; i++) maxVol = Math.Max(maxVol, data[i].Volume);
         if (maxVol == 0) maxVol = 1;
 
         var barWidth = chartW / data.Count * 0.6f;
@@ -185,7 +209,8 @@ public sealed class VolumeChartControl : SKXamlCanvas
         canvas.DrawRect(marketStart, padding.Top, marketEnd - marketStart, chartH, _zonePaint);
 
         // Bars
-        var envelopePoints = new List<SKPoint>(data.Count);
+        var envelopePoints = _envelopePoints;
+        envelopePoints.Clear();
 
         for (int i = 0; i < data.Count; i++)
         {
@@ -198,10 +223,8 @@ public sealed class VolumeChartControl : SKXamlCanvas
             var isHigh = vol > 55;
             var barPaint = isHigh ? _barPaintHigh : _barPaintNormal;
 
-            var barRect = new SKRoundRect(
-                new SKRect(x, y, x + barWidth, padding.Top + chartH),
-                barWidth / 2, barWidth / 2);
-            canvas.DrawRoundRect(barRect, barPaint);
+            canvas.DrawRoundRect(new SKRect(x, y, x + barWidth, padding.Top + chartH),
+                barWidth / 2, barWidth / 2, barPaint);
 
             // Envelope point at bar top
             envelopePoints.Add(new SKPoint(x + barWidth / 2, y));
@@ -210,7 +233,8 @@ public sealed class VolumeChartControl : SKXamlCanvas
         // Envelope line (smooth)
         if (envelopePoints.Count >= 2)
         {
-            var envelopePath = new SKPath();
+            var envelopePath = _envelopePath;
+            envelopePath.Reset();
             envelopePath.MoveTo(envelopePoints[0]);
             for (int i = 1; i < envelopePoints.Count; i++)
             {
@@ -221,14 +245,13 @@ public sealed class VolumeChartControl : SKXamlCanvas
             }
 
             canvas.DrawPath(envelopePath, _envelopePaint);
-            envelopePath.Dispose();
         }
 
         // X-axis labels (every 6 hours)
         for (int i = 0; i < data.Count; i += 6)
         {
             var x = padding.Left + i * barGap + barWidth / 2;
-            canvas.DrawText($"{i}:00", x, h - 5, SKTextAlign.Center, _labelFont, _labelPaint);
+            canvas.DrawText(_hourLabels[i], x, h - 5, SKTextAlign.Center, _labelFont, _labelPaint);
         }
 
         _barGap = barGap;

@@ -1,16 +1,20 @@
+using Meridian.Helpers;
 using SkiaSharp;
 using SkiaSharp.Views.Windows;
 
 namespace Meridian.Controls;
 
-public sealed class VolumeSubChartControl : SKXamlCanvas
+public sealed class VolumeSubChartControl : ThemedCanvas
 {
-	private static readonly SKColor ColorAccent = new(0xC9, 0xA9, 0x6E);
-	private static readonly SKColor ColorMuted = new(0xE0, 0xDC, 0xD5);
-	private static readonly SKColor ColorHighlight = new(0x2D, 0x6A, 0x4F);
-	private static readonly SKColor ColorTextPrimary = new(0x3A, 0x36, 0x31);
-	private static readonly SKColor ColorCardBg = new(0xFB, 0xF9, 0xF5);
-	private static readonly SKColor ColorBorder = new(0xE0, 0xDC, 0xD5);
+	private SKColor _accent;
+	private SKColor _muted;
+	private SKColor _highlight;
+
+	private readonly SKPaint _barPaint = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
+	private readonly SKPaint _textPaint = new() { IsAntialias = true };
+	private readonly SKPaint _bgPaint = new() { IsAntialias = true, Style = SKPaintStyle.Fill };
+	private readonly SKPaint _borderPaint = new() { IsAntialias = true, Style = SKPaintStyle.Stroke };
+	private readonly SKFont _textFont = new();
 
 	private double _pointerX = -1;
 
@@ -26,6 +30,16 @@ public sealed class VolumeSubChartControl : SKXamlCanvas
 
 	private static void OnDataChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
 		=> ((VolumeSubChartControl)d).Invalidate();
+
+	protected override void ApplyTheme()
+	{
+		_accent = ThemeLookup.Sk(this, "MeridianAccentColor");
+		_muted = ThemeLookup.Sk(this, "MeridianChartMutedColor");
+		_highlight = ThemeLookup.Sk(this, "MeridianGainColor");
+		_textPaint.Color = ThemeLookup.Sk(this, "OnSurfaceColor");
+		_bgPaint.Color = ThemeLookup.Sk(this, "SurfaceColor").WithAlpha(0xF0);
+		_borderPaint.Color = ThemeLookup.Sk(this, "OutlineVariantColor");
+	}
 
 	public VolumeSubChartControl()
 	{
@@ -56,7 +70,8 @@ public sealed class VolumeSubChartControl : SKXamlCanvas
 			return;
 
 		var info = e.Info;
-		var maxVal = values.Max();
+		var maxVal = 0m;
+		for (var i = 0; i < values.Count; i++) maxVal = Math.Max(maxVal, values[i]);
 		if (maxVal <= 0) return;
 
 		var count = values.Count;
@@ -73,11 +88,7 @@ public sealed class VolumeSubChartControl : SKXamlCanvas
 			if (hoveredIndex < 0 || hoveredIndex >= count) hoveredIndex = -1;
 		}
 
-		using var paint = new SKPaint
-		{
-			IsAntialias = true,
-			Style = SKPaintStyle.Fill,
-		};
+		var paint = _barPaint;
 
 		for (var i = 0; i < count; i++)
 		{
@@ -88,12 +99,11 @@ public sealed class VolumeSubChartControl : SKXamlCanvas
 			var y = info.Height - barHeight;
 
 			if (i == hoveredIndex)
-				paint.Color = ColorHighlight;
+				paint.Color = _highlight;
 			else
-				paint.Color = i >= recentThreshold ? ColorAccent : ColorMuted;
+				paint.Color = i >= recentThreshold ? _accent : _muted;
 
-			var rect = new SKRoundRect(new SKRect(x, y, x + barWidth, info.Height), 2f, 2f);
-			canvas.DrawRoundRect(rect, paint);
+			canvas.DrawRoundRect(new SKRect(x, y, x + barWidth, info.Height), 2f, 2f, paint);
 		}
 
 		// Draw tooltip for hovered bar
@@ -102,12 +112,9 @@ public sealed class VolumeSubChartControl : SKXamlCanvas
 			var val = values[hoveredIndex];
 			var text = FormatValue(val);
 
-			using var textPaint = new SKPaint
-			{
-				IsAntialias = true,
-				Color = ColorTextPrimary,
-			};
-			using var textFont = new SKFont { Size = 10 * scaleX };
+			var textPaint = _textPaint;
+			var textFont = _textFont;
+			textFont.Size = 10 * scaleX;
 
 			textFont.MeasureText(text, out var textBounds, textPaint);
 
@@ -132,23 +139,11 @@ public sealed class VolumeSubChartControl : SKXamlCanvas
 				tooltipY + pillPadV
 			);
 
-			using var bgPaint = new SKPaint
-			{
-				IsAntialias = true,
-				Color = ColorCardBg.WithAlpha(0xF0),
-				Style = SKPaintStyle.Fill,
-			};
 			var pillRadius = 4f * scaleX;
-			canvas.DrawRoundRect(new SKRoundRect(pillRect, pillRadius, pillRadius), bgPaint);
+			canvas.DrawRoundRect(pillRect, pillRadius, pillRadius, _bgPaint);
 
-			using var borderPaint = new SKPaint
-			{
-				IsAntialias = true,
-				Color = ColorBorder,
-				Style = SKPaintStyle.Stroke,
-				StrokeWidth = scaleX,
-			};
-			canvas.DrawRoundRect(new SKRoundRect(pillRect, pillRadius, pillRadius), borderPaint);
+			_borderPaint.StrokeWidth = scaleX;
+			canvas.DrawRoundRect(pillRect, pillRadius, pillRadius, _borderPaint);
 
 			canvas.DrawText(text, tooltipX, tooltipY, SKTextAlign.Left, textFont, textPaint);
 		}

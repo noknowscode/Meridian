@@ -16,7 +16,8 @@ namespace Liveline;
 public class LivelineChartCanvas : SKCanvasElement
 {
     private readonly LerpEngine _lerp = new();
-    private ChartPalette _palette = ColorHelper.DerivePalette("#4CAF50", false);
+    private readonly RenderResources _res = new();
+    private ChartPalette _palette = ColorHelper.DerivePalette(null, false);
     private DateTimeOffset[] _times = Array.Empty<DateTimeOffset>();
     private double _currentValue;
     private double _previousValue;
@@ -33,6 +34,7 @@ public class LivelineChartCanvas : SKCanvasElement
     private float _fillOpacity = 1.0f;
     private float _crosshairX = float.NaN;
     private float _baselineY = float.NaN;
+    private string _baselineLabel = "";
 
     /// <summary>
     /// Multiplier for fill gradient top alpha (1.0 = default, higher = denser).
@@ -58,13 +60,19 @@ public class LivelineChartCanvas : SKCanvasElement
     public float BaselineY
     {
         get => _baselineY;
-        set { _baselineY = value; Invalidate(); }
+        set
+        {
+            _baselineY = value;
+            _baselineLabel = float.IsNaN(value) ? "" : $"Avg ${value:N2}";
+            Invalidate();
+        }
     }
 
     public void UpdateState(
         IList<LivelinePoint>? data,
         double value,
         LivelineTheme? theme,
+        bool isDark,
         bool showGrid, bool showBadge, bool showFill,
         object? momentum,
         double lerpSpeed,
@@ -77,9 +85,7 @@ public class LivelineChartCanvas : SKCanvasElement
         _isPaused = isPaused;
         _isLoading = isLoading;
 
-        var themeColor = theme?.Color ?? "#4CAF50";
-        var isDark = theme?.IsDark ?? false;
-        _palette = ColorHelper.DerivePalette(themeColor, isDark);
+        _palette = ColorHelper.DerivePalette(theme, isDark);
 
         if (data != null && data.Count > 0)
         {
@@ -154,7 +160,8 @@ public class LivelineChartCanvas : SKCanvasElement
             return;
         }
 
-        if (_lerp.CurrentY.Length < 2)
+        // No data yet (or none at all): message only, never the seeded breathing line
+        if (!_hasData || _lerp.CurrentY.Length < 2)
         {
             DrawLoadingOrEmpty(canvas, w, h);
             return;
@@ -165,34 +172,29 @@ public class LivelineChartCanvas : SKCanvasElement
 
         // 1. Grid labels
         if (_showGrid)
-            GridRenderer.Draw(canvas, w, h, minY, maxY, _times, _palette);
+            GridRenderer.Draw(canvas, w, h, minY, maxY, _times, _palette, _res);
 
         // 2. Horizontal tracking line at the live dot Y
         double liveDotY = _lerp.CurrentY[^1];
-        GridRenderer.DrawTrackingLine(canvas, w, h, liveDotY, minY, maxY, _palette);
+        GridRenderer.DrawTrackingLine(canvas, w, h, liveDotY, minY, maxY, _palette, _res);
 
         // 2b. Average cost baseline
         if (!float.IsNaN(_baselineY))
-            BaselineRenderer.Draw(canvas, w, h, _baselineY, minY, maxY, _palette);
+            BaselineRenderer.Draw(canvas, w, h, _baselineY, _baselineLabel, minY, maxY, _palette, _res);
 
-        // 3. Line + fill (apply Weight Whisper fill opacity modifier)
-        var renderPalette = _fillOpacity == 1.0f ? _palette : _palette with
-        {
-            FillTop = ColorHelper.WithAlpha(_palette.FillTop,
-                (byte)Math.Clamp(_palette.FillTop.Alpha * _fillOpacity, 0, 255))
-        };
-        LineRenderer.Draw(canvas, w, h, _lerp.CurrentY, minY, maxY, _showFill, renderPalette);
+        // 3. Line + fill (Weight Whisper scales the fill density)
+        LineRenderer.Draw(canvas, w, h, _lerp.CurrentY, minY, maxY, _showFill, _fillOpacity, _palette, _res);
 
         // 4. Live dot + momentum arrow
-        MomentumRenderer.Draw(canvas, w, h, _lerp.CurrentY, minY, maxY, _momentumDirection, _palette);
+        MomentumRenderer.Draw(canvas, w, h, _lerp.CurrentY, minY, maxY, _momentumDirection, _palette, _res);
 
         // 5. Badge (drawn last so it overlays everything)
         if (_showBadge)
-            BadgeRenderer.Draw(canvas, w, h, _currentValue, _lerp.CurrentBadgeY, minY, maxY, _palette);
+            BadgeRenderer.Draw(canvas, w, h, _currentValue, _lerp.CurrentBadgeY, minY, maxY, _palette, _res);
 
         // 6. Crosshair + tooltip (drawn on top of everything)
         if (!float.IsNaN(_crosshairX))
-            CrosshairRenderer.Draw(canvas, w, h, _lerp.CurrentY, _times, minY, maxY, _crosshairX, _palette);
+            CrosshairRenderer.Draw(canvas, w, h, _lerp.CurrentY, _times, minY, maxY, _crosshairX, _palette, _res);
 
         if (_isLoading)
             DrawLoadingOrEmpty(canvas, w, h);
@@ -210,7 +212,8 @@ public class LivelineChartCanvas : SKCanvasElement
         float waveHeight = 4f + breathAmplitude * 12f; // 4..16px
         byte alpha = (byte)(80 + breathAmplitude * 120); // 80..200
 
-        using var path = new SKPath();
+        var path = _res.Line;
+        path.Reset();
         path.MoveTo(left, centerY);
 
         for (int i = 1; i < BreathingPointCount; i++)
@@ -227,67 +230,45 @@ public class LivelineChartCanvas : SKCanvasElement
             path.CubicTo(prevX + cpOffset, prevY, x - cpOffset, y, x, y);
         }
 
-        // Gradient fill under breathing line
-        using var fillPath = new SKPath(path);
+        // Gradient fill under breathing line: fixed gradient, breathing drives the paint alpha
+        var fillPath = _res.Area;
+        fillPath.Reset();
+        fillPath.AddPath(path);
         fillPath.LineTo(right, bottom);
         fillPath.LineTo(left, bottom);
         fillPath.Close();
 
-        using var fillPaint = new SKPaint
-        {
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill,
-            Shader = SKShader.CreateLinearGradient(
-                new SKPoint(0, centerY - waveHeight),
-                new SKPoint(0, bottom),
-                new[] { ColorHelper.WithAlpha(_palette.LineColor, (byte)(alpha / 3)), ColorHelper.WithAlpha(_palette.LineColor, (byte)0) },
-                null,
-                SKShaderTileMode.Clamp)
-        };
-        canvas.DrawPath(fillPath, fillPaint);
+        var fill = _res.Fill;
+        fill.Shader = _res.FillShader(
+            ColorHelper.WithAlpha(_palette.LineColor, 85), ColorHelper.WithAlpha(_palette.LineColor, 0),
+            centerY - 16f, bottom);
+        fill.Color = SKColors.White.WithAlpha(alpha);
+        canvas.DrawPath(fillPath, fill);
+        fill.Shader = null;
 
         // Line stroke
-        using var linePaint = new SKPaint
-        {
-            Color = ColorHelper.WithAlpha(_palette.LineColor, alpha),
-            StrokeWidth = 2.5f,
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            StrokeCap = SKStrokeCap.Round,
-            StrokeJoin = SKStrokeJoin.Round
-        };
-        canvas.DrawPath(path, linePaint);
+        var stroke = _res.Stroke;
+        stroke.Color = ColorHelper.WithAlpha(_palette.LineColor, alpha);
+        stroke.StrokeWidth = 2.5f;
+        canvas.DrawPath(path, stroke);
 
         // Pulsing dot at center
         float dotX = left + chartWidth / 2f;
         float dotY = centerY + (float)Math.Sin(_breathPhase * 2.0 + Math.PI) * waveHeight;
         float dotAlpha = breathAmplitude;
 
-        using var dotGlow = new SKPaint
-        {
-            Color = ColorHelper.WithAlpha(_palette.LineColor, (byte)(30 + dotAlpha * 50)),
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill
-        };
-        canvas.DrawCircle(dotX, dotY, 8f, dotGlow);
+        fill.Color = ColorHelper.WithAlpha(_palette.LineColor, (byte)(30 + dotAlpha * 50));
+        canvas.DrawCircle(dotX, dotY, 8f, fill);
 
-        using var dotPaint = new SKPaint
-        {
-            Color = ColorHelper.WithAlpha(_palette.LineColor, alpha),
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill
-        };
-        canvas.DrawCircle(dotX, dotY, 4f, dotPaint);
+        fill.Color = ColorHelper.WithAlpha(_palette.LineColor, alpha);
+        canvas.DrawCircle(dotX, dotY, 4f, fill);
     }
 
     private void DrawLoadingOrEmpty(SKCanvas canvas, float w, float h)
     {
-        using var font = new SKFont(SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Normal), 14f);
-        using var textPaint = new SKPaint
-        {
-            Color = _palette.TextDim,
-            IsAntialias = true
-        };
+        var font = _res.MessageFont;
+        var textPaint = _res.Text;
+        textPaint.Color = _palette.TextDim;
 
         string msg = _isLoading ? "Loading..." : "No data";
         canvas.DrawText(msg, w / 2, h / 2, SKTextAlign.Center, font, textPaint);

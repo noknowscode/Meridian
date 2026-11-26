@@ -1,4 +1,5 @@
 using System.Diagnostics;
+using Meridian.Helpers;
 using Microsoft.UI.Xaml.Controls;
 using Microsoft.UI.Xaml.Input;
 using Microsoft.UI.Xaml.Media.Animation;
@@ -14,14 +15,8 @@ public sealed partial class TradeDrawer : UserControl
     private string _orderType = "market";
     private DispatcherTimer? _autoCloseTimer;
 
-    private static readonly SolidColorBrush GainBrush = new(Windows.UI.Color.FromArgb(0xFF, 0x2D, 0x6A, 0x4F));
-    private static readonly SolidColorBrush LossBrush = new(Windows.UI.Color.FromArgb(0xFF, 0xB5, 0x34, 0x2B));
-    private static readonly SolidColorBrush AccentBrush = new(Windows.UI.Color.FromArgb(0xFF, 0xC9, 0xA9, 0x6E));
-    private static readonly SolidColorBrush AccentTintBrush = new(Windows.UI.Color.FromArgb(0x18, 0xC9, 0xA9, 0x6E));
-    private static readonly SolidColorBrush TransparentBrush = new(Microsoft.UI.Colors.Transparent);
-    private static readonly SolidColorBrush WhiteBrush = new(Microsoft.UI.Colors.White);
-    private static readonly SolidColorBrush GrayBrush = new(Windows.UI.Color.FromArgb(0xFF, 0xE0, 0xDC, 0xD5));
-    private static readonly SolidColorBrush BorderBrush_ = new(Windows.UI.Color.FromArgb(0xFF, 0xE8, 0xE4, 0xDE));
+    // Brush keys for the code-driven states, resolved per theme by ThemeBrushes
+    private const string Transparent = "Transparent";
 
     public TradeDrawer()
     {
@@ -103,10 +98,8 @@ public sealed partial class TradeDrawer : UserControl
 
         var isUp = stock.Pct >= 0;
         StockDelta.Text = $"{(isUp ? "+" : "")}{stock.Pct:N2}%";
-        StockDelta.Foreground = isUp ? GainBrush : LossBrush;
-        DeltaBadge.Background = isUp
-            ? new SolidColorBrush(Windows.UI.Color.FromArgb(0x18, 0x2D, 0x6A, 0x4F))
-            : new SolidColorBrush(Windows.UI.Color.FromArgb(0x18, 0xB5, 0x34, 0x2B));
+        ThemeBrushes.SetForegroundKey(StockDelta, isUp ? "MeridianGainBrush" : "MeridianLossBrush");
+        ThemeBrushes.SetBackgroundKey(DeltaBadge, isUp ? "MeridianGainBgTintBrush" : "MeridianLossBgTintBrush");
 
         // Reset form state
         _isBuy = !isSell;
@@ -123,10 +116,10 @@ public sealed partial class TradeDrawer : UserControl
     private void SetSide(bool isBuy)
     {
         _isBuy = isBuy;
-        BuyButton.Background = isBuy ? WhiteBrush : TransparentBrush;
-        BuyButton.Foreground = isBuy ? GainBrush : GrayBrush;
-        SellButton.Background = !isBuy ? WhiteBrush : TransparentBrush;
-        SellButton.Foreground = !isBuy ? LossBrush : GrayBrush;
+        ThemeBrushes.SetBackgroundKey(BuyButton, isBuy ? "SurfaceBrush" : Transparent);
+        ThemeBrushes.SetForegroundKey(BuyButton, isBuy ? "MeridianGainBrush" : "MeridianTextSubtleBrush");
+        ThemeBrushes.SetBackgroundKey(SellButton, !isBuy ? "SurfaceBrush" : Transparent);
+        ThemeBrushes.SetForegroundKey(SellButton, !isBuy ? "MeridianLossBrush" : "MeridianTextSubtleBrush");
         UpdatePreview();
     }
 
@@ -134,19 +127,13 @@ public sealed partial class TradeDrawer : UserControl
     {
         _orderType = type;
 
-        var inactiveForeground = new SolidColorBrush(Windows.UI.Color.FromArgb(0xFF, 0x8A, 0x8A, 0x8A));
-
-        MarketButton.BorderBrush = type == "market" ? AccentBrush : BorderBrush_;
-        MarketButton.Background = type == "market" ? AccentTintBrush : TransparentBrush;
-        MarketButton.Foreground = type == "market" ? AccentBrush : inactiveForeground;
-
-        LimitButton.BorderBrush = type == "limit" ? AccentBrush : BorderBrush_;
-        LimitButton.Background = type == "limit" ? AccentTintBrush : TransparentBrush;
-        LimitButton.Foreground = type == "limit" ? AccentBrush : inactiveForeground;
-
-        StopButton.BorderBrush = type == "stop" ? AccentBrush : BorderBrush_;
-        StopButton.Background = type == "stop" ? AccentTintBrush : TransparentBrush;
-        StopButton.Foreground = type == "stop" ? AccentBrush : inactiveForeground;
+        foreach (var (button, kind) in new[] { (MarketButton, "market"), (LimitButton, "limit"), (StopButton, "stop") })
+        {
+            var active = type == kind;
+            ThemeBrushes.SetBorderBrushKey(button, active ? "SecondaryBrush" : "OutlineVariantBrush");
+            ThemeBrushes.SetBackgroundKey(button, active ? "MeridianAccentBgTintBrush" : Transparent);
+            ThemeBrushes.SetForegroundKey(button, active ? "MeridianAccentTextBrush" : "OnSurfaceVariantBrush");
+        }
 
         // Limit price panel with fadeUp animation
         if (type != "market" && LimitPricePanel.Visibility != Visibility.Visible)
@@ -183,13 +170,15 @@ public sealed partial class TradeDrawer : UserControl
         {
             SubmitButton.IsEnabled = true;
             SubmitButton.Content = $"{side} {qty} {_stock.Ticker} · ${total:N2}";
-            SubmitButton.Background = _isBuy ? GainBrush : LossBrush;
+            ThemeBrushes.SetBackgroundKey(SubmitButton, _isBuy ? "MeridianGainBrush" : "MeridianLossBrush");
+            ThemeBrushes.SetForegroundKey(SubmitButton, "SurfaceBrush");
         }
         else
         {
             SubmitButton.IsEnabled = false;
             SubmitButton.Content = "Enter quantity";
-            SubmitButton.Background = GrayBrush;
+            ThemeBrushes.SetBackgroundKey(SubmitButton, "MeridianChartMutedBrush");
+            ThemeBrushes.SetForegroundKey(SubmitButton, "OnSurfaceVariantBrush");
         }
     }
 

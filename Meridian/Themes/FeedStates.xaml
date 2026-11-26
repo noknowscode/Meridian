@@ -1,0 +1,69 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns:utu="using:Uno.Toolkit.UI"
+                    xmlns:mvux="using:Uno.Extensions.Reactive.UI">
+  <!--
+    Shared FeedView state templates. Every card that shows a feed uses these three:
+      ProgressTemplate = MeridianFeedProgressTemplate
+      NoneTemplate     = MeridianFeedEmptyTemplate (message from the FeedView's Tag)
+      ErrorTemplate    = MeridianFeedErrorTemplate (Retry runs the FeedView's Refresh command)
+    Surfaces whose empty state has an action that fills it (watchlist search, position) define
+    their NoneTemplate inline on the page and keep the shared look through MeridianFeedEmptyGlyph.
+  -->
+
+  <x:String x:Key="MeridianFeedEmptyGlyph">⣿⣶⣤⣀⠀⣀⣤⣶⣿</x:String>
+
+  <DataTemplate x:Key="MeridianFeedProgressTemplate">
+    <StackPanel MinHeight="96" Spacing="10"
+                HorizontalAlignment="Center" VerticalAlignment="Center"
+                AutomationProperties.Name="Loading">
+      <ProgressRing IsActive="True" Width="24" Height="24"
+                    Foreground="{ThemeResource MeridianGainBrush}" />
+      <TextBlock Text="Loading"
+                 Style="{StaticResource MeridianCaptionStyle}"
+                 Foreground="{ThemeResource MeridianTextSubtleBrush}"
+                 HorizontalAlignment="Center" />
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate x:Key="MeridianFeedEmptyTemplate">
+    <StackPanel MinHeight="96" Spacing="8" Padding="12"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock Text="{StaticResource MeridianFeedEmptyGlyph}"
+                 Style="{StaticResource MeridianGlyphStyle}"
+                 Foreground="{ThemeResource OnSurfaceVariantBrush}"
+                 Opacity="0.3" HorizontalAlignment="Center"
+                 AutomationProperties.AccessibilityView="Raw" />
+      <TextBlock Text="{utu:AncestorBinding AncestorType=mvux:FeedView, Path=Tag}"
+                 Style="{StaticResource MeridianCaptionStyle}"
+                 Foreground="{ThemeResource MeridianTextSubtleBrush}"
+                 TextWrapping="Wrap" TextAlignment="Center"
+                 HorizontalAlignment="Center" />
+    </StackPanel>
+  </DataTemplate>
+
+  <DataTemplate x:Key="MeridianFeedErrorTemplate">
+    <StackPanel MinHeight="96" Spacing="10" Padding="12"
+                HorizontalAlignment="Center" VerticalAlignment="Center">
+      <TextBlock Text="Market data is unavailable right now."
+                 Style="{StaticResource MeridianCaptionStyle}"
+                 Foreground="{ThemeResource MeridianLossBrush}"
+                 TextWrapping="Wrap" TextAlignment="Center"
+                 HorizontalAlignment="Center" />
+      <Button Content="Retry"
+              Style="{StaticResource MeridianOutlineButtonStyle}"
+              HorizontalAlignment="Center"
+              Command="{utu:AncestorBinding AncestorType=mvux:FeedView, Path=Refresh}"
+              AutomationProperties.Name="Retry loading" />
+    </StackPanel>
+  </DataTemplate>
+
+  <!-- Implicit: every FeedView in the app gets the three state templates; a page overrides one when needed -->
+  <Style TargetType="mvux:FeedView">
+    <Setter Property="ProgressTemplate" Value="{StaticResource MeridianFeedProgressTemplate}" />
+    <Setter Property="NoneTemplate" Value="{StaticResource MeridianFeedEmptyTemplate}" />
+    <Setter Property="ErrorTemplate" Value="{StaticResource MeridianFeedErrorTemplate}" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="VerticalContentAlignment" Value="Stretch" />
+  </Style>
+</ResourceDictionary>

@@ -18,11 +18,12 @@ Meridian Capital Terminal — desktop stock market dashboard built on Uno Platfo
 
 - `Meridian/` — Single-project Uno Platform app
 - `Meridian/Models/` — Immutable record types (Stock, Holding, Sector, etc.)
-- `Meridian/Presentation/` — MVUX model (DashboardModel)
+- `Meridian/Presentation/` — MVUX models (DashboardModel, StockDetailModel)
 - `Meridian/Services/` — IMarketDataService + MockMarketDataService, optional FinnhubService (`FINNHUB_API_KEY`)
 - `Meridian/Controls/` — Custom UserControls and SKXamlCanvas controls
 - `Meridian/Views/` — DashboardPage, StockDetailPage, TradeDrawer
-- `Meridian/Themes/` — ColorPaletteOverride, FontResources, TextBlockStyles, CardStyles
+- `Meridian/Themes/` — ColorPaletteOverride (Material roles, Light + Dark), MeridianColors, Typography, Tokens, FontResources, CardStyles, ButtonStyles, InputStyles, FeedStates
+- `Meridian/HotDesignPreviews/` — Hot Design previews (Debug only) and `PreviewMarketDataService`
 - `Meridian/Assets/Fonts/` — Instrument Serif, IBM Plex Mono, Outfit .ttf files
 - `Meridian/Strings/en/` — Localization resources
 
@@ -45,7 +46,10 @@ Meridian Capital Terminal — desktop stock market dashboard built on Uno Platfo
 - Use MVUX feeds/states — never raw INotifyPropertyChanged.
 - Prefer Uno Toolkit controls (`NavigationBar`, `TabBar`, `AutoLayout`, `DrawerFlyoutPresenter`) over raw WinUI equivalents.
 - Keep XAML lean — use Lightweight Styling and theme resources over inline values.
-- Never hardcode hex colors — use `{StaticResource MeridianXxxBrush}` resources.
+- Never hardcode hex colors or font sizes in pages and controls. Colours: Material role brushes (`SurfaceBrush`, `OnSurfaceBrush`, `OnSurfaceVariantBrush`, `OutlineVariantBrush`, `SecondaryBrush`...) or `Meridian*Brush` from `Themes/MeridianColors.xaml`, always `{ThemeResource}`; from code, `Helpers/ThemeBrushes` keys or `Helpers/ThemeLookup`. Type: the `Meridian*Style` styles in `Themes/Typography.xaml`.
+- Both Light and Dark must work; the app follows the system theme (no forced `RequestedTheme`, no in-app switch).
+- Async cards are MVUX feeds in a `FeedView` (shared templates in `Themes/FeedStates.xaml`); add Loading/Empty/Error/Data previews in `HotDesignPreviews/` for new pages.
+- Layout adapts with `{utu:Responsive}` (breakpoints in `App.xaml`: Narrow 360, Normal 720, Wide 1100).
 - Use `{StaticResource SectionLabel}` style for all card headers.
 - Search Uno Platform docs via MCP before assuming API usage or patterns.
 

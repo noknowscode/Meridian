@@ -9,7 +9,7 @@ namespace Liveline.Rendering;
 public static class BaselineRenderer
 {
     public static void Draw(SKCanvas canvas, float width, float height,
-        float baselineValue, double minY, double maxY, ChartPalette palette)
+        float baselineValue, string label, double minY, double maxY, ChartPalette palette, RenderResources res)
     {
         var (left, right, top, bottom) = GridRenderer.GetChartArea(width, height);
         float chartHeight = bottom - top;
@@ -20,24 +20,15 @@ public static class BaselineRenderer
         y = Math.Clamp(y, top, bottom);
 
         // Dashed line - use the line color at 30% opacity
-        using var linePaint = new SKPaint
-        {
-            Color = ColorHelper.WithAlpha(palette.LineColor, 80),
-            StrokeWidth = 1f,
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            PathEffect = SKPathEffect.CreateDash(new[] { 6f, 4f }, 0)
-        };
+        var linePaint = res.Dashed;
+        linePaint.Color = ColorHelper.WithAlpha(palette.LineColor, 80);
+        linePaint.PathEffect = res.Dash6x4;
         canvas.DrawLine(left, y, right, y, linePaint);
 
-        // Label "Avg $XXX.XX" positioned just above the line at the right edge
-        string label = $"Avg ${baselineValue:N2}";
-        using var textFont = new SKFont(SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Normal), 9f);
-        using var textPaint = new SKPaint
-        {
-            Color = ColorHelper.WithAlpha(palette.LineColor, 140),
-            IsAntialias = true
-        };
+        // Label ("Avg $XXX.XX", formatted once by the canvas) just above the line at the right edge
+        var textFont = res.SmallFont;
+        var textPaint = res.Text;
+        textPaint.Color = ColorHelper.WithAlpha(palette.LineColor, 140);
 
         float textWidth = textFont.MeasureText(label);
         canvas.DrawText(label, right - textWidth, y - 6f, SKTextAlign.Left, textFont, textPaint);

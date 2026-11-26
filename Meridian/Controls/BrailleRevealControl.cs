@@ -19,11 +19,12 @@ public sealed class BrailleRevealControl : Microsoft.UI.Xaml.Controls.Control
     private Phase _phase = Phase.Idle;
     private int _delayTicksRemaining;
 
-    // Theme brushes (lazy from resources)
-    private static SolidColorBrush? _accentBrush;
-    private static SolidColorBrush? _subtleBrush;
-    private static SolidColorBrush AccentBrush => _accentBrush ??= (SolidColorBrush)Application.Current.Resources["MeridianAccentBrush"];
-    private static SolidColorBrush SubtleBrush => _subtleBrush ??= (SolidColorBrush)Application.Current.Resources["MeridianTextSubtleBrush"];
+    // Theme colours, re-read on ActualThemeChanged; faded brushes cached per (colour, alpha)
+    private Windows.UI.Color _accent;
+    private Windows.UI.Color _subtle;
+    private readonly Dictionary<(Windows.UI.Color, byte), SolidColorBrush> _brushes = new();
+    private FontFamily? _monoFont;
+    private FontFamily? _sansFont;
 
     private enum Phase { Idle, Decode, Resolved }
 
@@ -48,12 +49,39 @@ public sealed class BrailleRevealControl : Microsoft.UI.Xaml.Controls.Control
         if (d is BrailleRevealControl c) c.StartAnimation();
     }
 
-    public BrailleRevealControl() => DefaultStyleKey = typeof(BrailleRevealControl);
+    public BrailleRevealControl()
+    {
+        DefaultStyleKey = typeof(BrailleRevealControl);
+        Loaded += (_, _) => { ApplyTheme(); if (_timer is null) StartAnimation(); };
+        Unloaded += OnUnloaded;
+        ActualThemeChanged += (_, _) => ApplyTheme();
+    }
+
+    private void ApplyTheme()
+    {
+        _accent = Meridian.Helpers.ThemeLookup.Color(this, "MeridianAccentColor");
+        _subtle = Meridian.Helpers.ThemeLookup.Color(this, "MeridianTextSubtleColor");
+        _brushes.Clear();
+        _monoFont ??= (FontFamily)Application.Current.Resources["IBMPlexMonoFont"];
+        _sansFont ??= (FontFamily)Application.Current.Resources["OutfitFont"];
+    }
+
+    private SolidColorBrush Faded(Windows.UI.Color color, double opacity)
+    {
+        var alpha = (byte)(opacity * 255);
+        if (!_brushes.TryGetValue((color, alpha), out var brush))
+        {
+            brush = new SolidColorBrush(Windows.UI.Color.FromArgb(alpha, color.R, color.G, color.B));
+            _brushes[(color, alpha)] = brush;
+        }
+        return brush;
+    }
 
     protected override void OnApplyTemplate()
     {
         base.OnApplyTemplate();
         _textBlock = GetTemplateChild("RevealText") as TextBlock;
+        ApplyTheme();
         if (!string.IsNullOrEmpty(Text)) StartAnimation();
     }
 
@@ -147,17 +175,9 @@ public sealed class BrailleRevealControl : Microsoft.UI.Xaml.Controls.Control
                 _textBlock.Inlines.Add(new Run
                 {
                     Text = braille.ToString(),
-                    Foreground = AccentBrush,
-                    FontFamily = (FontFamily)Application.Current.Resources["IBMPlexMonoFont"],
-                    CharacterSpacing = CharacterSpacing,
+                    Foreground = Faded(_accent, opacity),
+                    FontFamily = _monoFont,
                 });
-                // Set opacity via the run's foreground opacity
-                if (_textBlock.Inlines[^1] is Run r)
-                {
-                    var brush = AccentBrush.Color;
-                    r.Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(
-                        (byte)(opacity * 255), brush.R, brush.G, brush.B));
-                }
             }
             else
             {
@@ -165,9 +185,8 @@ public sealed class BrailleRevealControl : Microsoft.UI.Xaml.Controls.Control
                 _textBlock.Inlines.Add(new Run
                 {
                     Text = ch.ToString(),
-                    Foreground = SubtleBrush,
-                    FontFamily = (FontFamily)Application.Current.Resources["OutfitFont"],
-                    CharacterSpacing = CharacterSpacing,
+                    Foreground = Faded(_subtle, 1),
+                    FontFamily = _sansFont,
                 });
             }
         }
@@ -192,17 +211,14 @@ public sealed class BrailleRevealControl : Microsoft.UI.Xaml.Controls.Control
             var flickerPhase = (_frame + i * 3) % 40; // 40-frame cycle (~2s at 50ms)
             var isFlickering = flickerPhase >= 13 && flickerPhase <= 16; // ~35% of cycle
 
-            var brush = isFlickering ? AccentBrush : SubtleBrush;
+            var color = isFlickering ? _accent : _subtle;
             var opacity = isFlickering ? 0.5 : (flickerPhase < 5 ? 0.55 : 0.85); // Subtle breathing
 
-            var color = brush.Color;
             _textBlock.Inlines.Add(new Run
             {
                 Text = ch.ToString(),
-                Foreground = new SolidColorBrush(Windows.UI.Color.FromArgb(
-                    (byte)(opacity * 255), color.R, color.G, color.B)),
-                FontFamily = (FontFamily)Application.Current.Resources["OutfitFont"],
-                CharacterSpacing = CharacterSpacing,
+                Foreground = Faded(color, opacity),
+                FontFamily = _sansFont,
             });
         }
     }

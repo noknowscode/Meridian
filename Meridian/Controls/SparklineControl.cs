@@ -1,15 +1,11 @@
+using Meridian.Helpers;
 using SkiaSharp;
 using SkiaSharp.Views.Windows;
 
 namespace Meridian.Controls;
 
-public sealed class SparklineControl : SKXamlCanvas
+public sealed class SparklineControl : ThemedCanvas
 {
-    // ── Theme colors ──────────────────────────────────────────────────
-    private static readonly SKColor ColorGain = new(0x2D, 0x6A, 0x4F);
-    private static readonly SKColor ColorLoss = new(0xB5, 0x34, 0x2B);
-
-    // ── Dependency properties ─────────────────────────────────────────
     public static readonly DependencyProperty PointsProperty =
         DependencyProperty.Register(nameof(Points), typeof(IList<double>),
             typeof(SparklineControl), new PropertyMetadata(null, OnDataChanged));
@@ -30,49 +26,38 @@ public sealed class SparklineControl : SKXamlCanvas
         set => SetValue(IsPositiveProperty, value);
     }
 
-    // ── Cached paints ─────────────────────────────────────────────────
-    private readonly SKPaint _strokePaint;
-    private readonly SKPaint _fillPaint;
-    private bool _lastIsPositive = true;
+    private SKColor _gain;
+    private SKColor _loss;
+
+    private readonly SKPaint _strokePaint = new()
+    {
+        IsAntialias = true,
+        Style = SKPaintStyle.Stroke,
+        StrokeWidth = 1.5f,
+        StrokeCap = SKStrokeCap.Round,
+        StrokeJoin = SKStrokeJoin.Round,
+    };
+    private readonly SKPaint _fillPaint = new() { IsAntialias = true };
+    private readonly SKPath _linePath = new();
+    private readonly SKPath _areaPath = new();
+
+    // Shader is rebuilt only when what it depends on changes
+    private (bool Positive, int Height, SKColor Color) _shaderKey;
 
     private static void OnDataChanged(DependencyObject d, DependencyPropertyChangedEventArgs e)
         => ((SparklineControl)d).Invalidate();
 
     public SparklineControl()
     {
-        _strokePaint = new SKPaint
-        {
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            Color = ColorGain,
-            StrokeWidth = 1.5f,
-            StrokeCap = SKStrokeCap.Round,
-            StrokeJoin = SKStrokeJoin.Round,
-        };
-
-        _fillPaint = new SKPaint
-        {
-            IsAntialias = true,
-        };
-
         PaintSurface += OnPaintSurface;
         Width = 72;
         Height = 30;
     }
 
-    private void RebuildPaintsForPolarity(bool isPositive, float height)
+    protected override void ApplyTheme()
     {
-        var color = isPositive ? ColorGain : ColorLoss;
-
-        _strokePaint.Color = color;
-
-        _fillPaint.Shader?.Dispose();
-        _fillPaint.Shader = SKShader.CreateLinearGradient(
-            new SKPoint(0, 0), new SKPoint(0, height),
-            new[] { color.WithAlpha(50), color.WithAlpha(0) },
-            SKShaderTileMode.Clamp);
-
-        _lastIsPositive = isPositive;
+        _gain = ThemeLookup.Sk(this, "MeridianGainColor");
+        _loss = ThemeLookup.Sk(this, "MeridianLossColor");
     }
 
     private void OnPaintSurface(object? sender, SKPaintSurfaceEventArgs e)
@@ -89,42 +74,46 @@ public sealed class SparklineControl : SKXamlCanvas
 
         var padding = 2f;
         var isPositive = IsPositive;
+        var color = isPositive ? _gain : _loss;
+        _strokePaint.Color = color;
 
-        // Rebuild paints only when polarity changes (gradient needs height too)
-        if (isPositive != _lastIsPositive)
+        var key = (isPositive, h, color);
+        if (_shaderKey != key || _fillPaint.Shader is null)
         {
-            RebuildPaintsForPolarity(isPositive, h);
-        }
-        else
-        {
-            // Always refresh gradient when height changes (cheap check)
-            RebuildPaintsForPolarity(isPositive, h);
+            _fillPaint.Shader?.Dispose();
+            _fillPaint.Shader = SKShader.CreateLinearGradient(
+                new SKPoint(0, 0), new SKPoint(0, h),
+                [color.WithAlpha(50), color.WithAlpha(0)],
+                SKShaderTileMode.Clamp);
+            _shaderKey = key;
         }
 
-        var min = points.Min();
-        var max = points.Max();
+        var min = double.MaxValue;
+        var max = double.MinValue;
+        for (var i = 0; i < points.Count; i++)
+        {
+            min = Math.Min(min, points[i]);
+            max = Math.Max(max, points[i]);
+        }
         var range = max - min;
         if (range == 0) range = 1;
 
-        var path = new SKPath();
-        for (int i = 0; i < points.Count; i++)
+        _linePath.Reset();
+        for (var i = 0; i < points.Count; i++)
         {
             var x = padding + (float)i / (points.Count - 1) * (w - padding * 2);
             var y = padding + (float)(h - padding * 2 - (points[i] - min) / range * (h - padding * 2));
-            if (i == 0) path.MoveTo(x, y);
-            else path.LineTo(x, y);
+            if (i == 0) _linePath.MoveTo(x, y);
+            else _linePath.LineTo(x, y);
         }
 
-        // Area fill
-        var areaPath = new SKPath(path);
-        areaPath.LineTo(w - padding, h);
-        areaPath.LineTo(padding, h);
-        areaPath.Close();
+        _areaPath.Reset();
+        _areaPath.AddPath(_linePath);
+        _areaPath.LineTo(w - padding, h);
+        _areaPath.LineTo(padding, h);
+        _areaPath.Close();
 
-        canvas.DrawPath(areaPath, _fillPaint);
-        canvas.DrawPath(path, _strokePaint);
-
-        areaPath.Dispose();
-        path.Dispose();
+        canvas.DrawPath(_areaPath, _fillPaint);
+        canvas.DrawPath(_linePath, _strokePaint);
     }
 }

@@ -1,4 +1,3 @@
-using Liveline;
 using Liveline.Models;
 using Meridian.Helpers;
 using Meridian.Presentation;
@@ -12,9 +11,12 @@ namespace Meridian.Views;
 public sealed partial class DashboardPage : Page
 {
     private readonly DispatcherTimer _animationTimer;
-    private readonly IMarketDataService _marketData;
-    private readonly FinnhubService _finnhub;
+    private readonly FinnhubService? _finnhub;
     private string? _currentChartTicker;
+    private bool _chartIsPositive = true;
+    private Border? _gainPill;
+    private ItemsRepeater? _newsRepeater;
+    private readonly Dictionary<string, IList<double>> _sparklineCache = new();
     private Border? _currentExpandedPanel;
     private Border? _selectedHoldingBorder;
     private Border? _selectedHoldingDot;
@@ -25,11 +27,11 @@ public sealed partial class DashboardPage : Page
     private readonly List<TextBlock> _brailleActivityBlocks = new();
     private bool _brailleBlocksCached;
 
-    // Hover brushes (lazy from resources)
-    private static SolidColorBrush? _hoverBorderBrush;
-    private static SolidColorBrush? _defaultBorderBrush;
-    private static SolidColorBrush? _hoverBgBrush;
-    private static SolidColorBrush? _transparentBg;
+    // Brush keys for code-driven states (resolved per theme by ThemeBrushes)
+    private const string HoverBorderKey = "SecondaryBrush";
+    private const string DefaultBorderKey = "OutlineVariantBrush";
+    private const string HoverBackgroundKey = "MeridianCardHoverBrush";
+    private const string NoBackgroundKey = "Transparent";
 
     // Market breathing
     private bool _isMarketOpen;
@@ -53,19 +55,19 @@ public sealed partial class DashboardPage : Page
     private double _crosshairCurrentX = double.NaN;
     private bool _crosshairVisible;
 
-    // Session warmth — hue drifts warmer the longer the session runs
+    // Session warmth — hue drifts warmer the longer the session runs (orb base colours from the theme;
+    // the teal orb starts 6.5° greener than the green one)
     private readonly DateTime _sessionStartUtc = DateTime.UtcNow;
-    private static readonly (double H, double S, double L, byte A)[] OrbBaseHsl =
+    private static readonly (string Key, double HueOffset)[] OrbBases =
     [
-        (153.5, 0.405, 0.296, 10),  // Green (#2D6A4F)
-        (39.0,  0.458, 0.610,  8),  // Gold (#C9A96E)
-        (160.0, 0.380, 0.300,  6),  // Teal-green
+        ("MeridianOrbGreenColor", 0),
+        ("MeridianOrbGoldColor", 0),
+        ("MeridianOrbTealColor", 6.5),
     ];
 
-    private static SolidColorBrush HoverBorderBrush => _hoverBorderBrush ??= (SolidColorBrush)Application.Current.Resources["MeridianAccentBrush"];
-    private static SolidColorBrush DefaultBorderBrush => _defaultBorderBrush ??= (SolidColorBrush)Application.Current.Resources["MeridianBorderBrush"];
-    private static SolidColorBrush HoverBgBrush => _hoverBgBrush ??= (SolidColorBrush)Application.Current.Resources["MeridianCardHoverBrush"];
-    private static SolidColorBrush TransparentBg => _transparentBg ??= new SolidColorBrush(Microsoft.UI.Colors.Transparent);
+    /// <summary>Market data from the page's view model (the preview stub in Hot Design), else the app's service.</summary>
+    private IMarketDataService MarketData =>
+        (DataContext as DashboardViewModel)?.Model.MarketData ?? App.Services.GetRequiredService<IMarketDataService>();
 
     // ── Braille animation constants ──
     private static readonly string[] SpinnerGlyphs = ["⠋", "⠙", "⠹", "⠸", "⠼", "⠴", "⠦", "⠧", "⠇", "⠏"];
@@ -76,11 +78,12 @@ public sealed partial class DashboardPage : Page
     {
         this.InitializeComponent();
 
-        _marketData = App.Services.GetRequiredService<IMarketDataService>();
-        _finnhub = App.Services.GetRequiredService<FinnhubService>();
-        DataContext = new DashboardViewModel(_marketData);
-        _finnhub.QuotesUpdated += OnLiveQuotesUpdated;
-        _finnhub.NewsUpdated += OnLiveNewsUpdated;
+        _finnhub = App.Services?.GetService<FinnhubService>();
+        if (_finnhub is not null)
+        {
+            _finnhub.QuotesUpdated += OnLiveQuotesUpdated;
+            _finnhub.NewsUpdated += OnLiveNewsUpdated;
+        }
 
         UpdateClock(); // Initial clock display
 
@@ -110,6 +113,23 @@ public sealed partial class DashboardPage : Page
 
         Loaded += OnPageLoaded;
         Unloaded += OnPageUnloaded;
+        ActualThemeChanged += OnActualThemeChanged;
+        UpdateTimeframeStyles();
+    }
+
+    protected override void OnNavigatedTo(NavigationEventArgs e)
+    {
+        base.OnNavigatedTo(e);
+        if (DataContext is not DashboardViewModel)
+        {
+            DataContext = new DashboardViewModel(App.Services.GetRequiredService<IMarketDataService>());
+        }
+    }
+
+    private void OnActualThemeChanged(FrameworkElement sender, object args)
+    {
+        LivelineChart.Theme = ChartThemes.For(LivelineChart, _chartIsPositive);
+        UpdateSessionWarmth(force: true);
     }
 
     private void OnWindowActivated(object sender, WindowActivatedEventArgs e)
@@ -128,11 +148,10 @@ public sealed partial class DashboardPage : Page
         try
         {
             AnimateCardEntrance();
-            PopulatePortfolioSummary();
+            UpdateSessionWarmth(force: true);
 
             await LoadChartAsync(null);
-            await LoadSkiaControlsAsync();
-            _finnhub.Start();
+            _finnhub?.Start();
         }
         catch (Exception ex)
         {
@@ -140,41 +159,10 @@ public sealed partial class DashboardPage : Page
         }
     }
 
-    private async void PopulatePortfolioSummary()
-    {
-        try
-        {
-            var holdings = await _marketData.GetHoldingsAsync(CancellationToken.None);
-            var totalValue = holdings.Sum(h => h.MarketValue);
-            var totalCost = holdings.Sum(h => h.Shares * h.AvgCost);
-            var totalGain = totalValue - totalCost;
-            var totalPct = totalCost != 0 ? totalGain / totalCost * 100 : 0;
-            var isPositive = totalGain >= 0;
+    // Hero gain pill lives in the portfolio FeedView template; it registers itself for the pulse
+    private void OnGainPillLoaded(object sender, RoutedEventArgs e) => _gainPill = sender as Border;
 
-            var sign = isPositive ? "+" : "";
-            HeroPortfolioValue.Text = $"${totalValue:N2}";
-            HeroPortfolioValue.SetValue(
-                AutomationProperties.NameProperty,
-                $"Portfolio value: ${totalValue:N2}");
-            HeroGainValue.Text = $"{sign}${Math.Abs(totalGain):N2}";
-            HeroGainPct.Text = $"({sign}{totalPct:N2}%)";
-
-            var gainBrush = isPositive
-                ? (SolidColorBrush)Application.Current.Resources["MeridianGainBrush"]
-                : (SolidColorBrush)Application.Current.Resources["MeridianLossBrush"];
-            var gainBg = isPositive
-                ? (SolidColorBrush)Application.Current.Resources["MeridianGainBgTintBrush"]
-                : (SolidColorBrush)Application.Current.Resources["MeridianLossBgTintBrush"];
-            HeroGainValue.Foreground = gainBrush;
-            HeroGainPct.Foreground = gainBrush;
-            GainArrowPolygon.Fill = gainBrush;
-            GainPill.Background = gainBg;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Portfolio summary error: {ex.Message}");
-        }
-    }
+    private void OnNewsRepeaterLoaded(object sender, RoutedEventArgs e) => _newsRepeater = sender as ItemsRepeater;
 
     private void AnimateCardEntrance()
     {
@@ -211,7 +199,7 @@ public sealed partial class DashboardPage : Page
     private void OnPageUnloaded(object sender, RoutedEventArgs e)
     {
         _animationTimer.Stop();
-        _finnhub.Stop();
+        _finnhub?.Stop();
         _brailleActivityBlocks.Clear();
         _brailleBlocksCached = false;
         _cardLiftCache.Clear();
@@ -221,43 +209,26 @@ public sealed partial class DashboardPage : Page
             window.Activated -= OnWindowActivated;
     }
 
-    private async Task LoadSkiaControlsAsync()
+    // Watchlist sparklines: filled as the repeater realizes each row (histories cached per ticker)
+    private async void OnWatchlistElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
     {
-        var sectors = await _marketData.GetSectorsAsync(CancellationToken.None);
-        SectorRing.Sectors = sectors.ToList();
+        _brailleBlocksCached = false;
+        if (args.Element is not FrameworkElement row || row.DataContext is not Stock stock) return;
+        var spark = FindDescendant<Controls.SparklineControl>(row);
+        if (spark is null) return;
 
-        var volume = await _marketData.GetVolumeAsync(CancellationToken.None);
-        VolumeChart.VolumeData = volume.ToList();
-
-        // Load sparkline data once ItemsRepeater has materialized children
-        void OnLayoutReady(object? s, object e)
-        {
-            this.LayoutUpdated -= OnLayoutReady;
-            _ = PopulateSparklines();
-        }
-        this.LayoutUpdated += OnLayoutReady;
-    }
-
-    private async Task PopulateSparklines()
-    {
         try
         {
-            var sparklines = new List<Controls.SparklineControl>();
-            FindSparklines(this, sparklines);
-
-            foreach (var spark in sparklines)
+            if (!_sparklineCache.TryGetValue(stock.Ticker, out var points))
             {
-                var ticker = ExtractTicker(spark.DataContext);
-                if (ticker == null) continue;
-
-                var history = await _marketData.GetStockHistoryAsync(ticker, CancellationToken.None);
-                if (history.Count == 0) continue;
-
-                // Use last 24 data points for mini chart
-                var points = history.TakeLast(24).Select(p => (double)p.Value).ToList();
-                spark.Points = points;
-                spark.IsPositive = points.Last() >= points.First();
+                var history = await MarketData.GetStockHistoryAsync(stock.Ticker, CancellationToken.None);
+                points = history.TakeLast(24).Select(p => (double)p.Value).ToList();
+                _sparklineCache[stock.Ticker] = points;
             }
+            // The row may have been recycled for another stock while the history loaded
+            if (row.DataContext is not Stock current || current.Ticker != stock.Ticker || points.Count == 0) return;
+            spark.Points = points;
+            spark.IsPositive = points[^1] >= points[0];
         }
         catch (Exception ex)
         {
@@ -265,17 +236,16 @@ public sealed partial class DashboardPage : Page
         }
     }
 
-    private static void FindSparklines(DependencyObject parent, List<Controls.SparklineControl> results)
+    private static T? FindDescendant<T>(DependencyObject parent) where T : class
     {
         var count = VisualTreeHelper.GetChildrenCount(parent);
         for (int i = 0; i < count; i++)
         {
             var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is Controls.SparklineControl sc)
-                results.Add(sc);
-            else
-                FindSparklines(child, results);
+            if (child is T match) return match;
+            if (FindDescendant<T>(child) is { } found) return found;
         }
+        return null;
     }
 
     // ── Trade Drawer (pre-created storyboards) ────────────────────────
@@ -355,7 +325,7 @@ public sealed partial class DashboardPage : Page
 
         try
         {
-            var watchlist = await _marketData.GetWatchlistAsync(CancellationToken.None);
+            var watchlist = await MarketData.GetWatchlistAsync(CancellationToken.None);
             var stock = watchlist.FirstOrDefault(s => s.Ticker == ticker);
             if (stock == null) return;
 
@@ -410,10 +380,13 @@ public sealed partial class DashboardPage : Page
         {
             var phase = (_animationFrame % 188) / 188.0 * Math.PI * 2;
             var sinVal = Math.Sin(phase);
-            GainPill.Opacity = 0.72 + 0.28 * sinVal;
-            var scale = 1.0 + 0.02 * sinVal;
-            GainPillScale.ScaleX = scale;
-            GainPillScale.ScaleY = scale;
+            if (_gainPill?.RenderTransform is ScaleTransform pillScale)
+            {
+                _gainPill.Opacity = 0.72 + 0.28 * sinVal;
+                var scale = 1.0 + 0.02 * sinVal;
+                pillScale.ScaleX = scale;
+                pillScale.ScaleY = scale;
+            }
 
             if (_selectedHoldingDot != null)
                 _selectedHoldingDot.Opacity = 0.4 + 0.6 * (0.5 + 0.5 * sinVal);
@@ -449,10 +422,6 @@ public sealed partial class DashboardPage : Page
         // Session warmth: update orb hue every ~10s
         if (_animationFrame % 625 == 0)
             UpdateSessionWarmth();
-
-        // Empty state check every ~500ms
-        if (_animationFrame % 30 == 0)
-            CheckWatchlistEmpty();
     }
 
     // ── Ticker Tape ───────────────────────────────────────────────────
@@ -464,9 +433,9 @@ public sealed partial class DashboardPage : Page
 
     private void BuildTickerTapeText()
     {
-        var tickers = _useLiveData
+        var tickers = _useLiveData && _finnhub is not null
             ? _finnhub.GetLatestQuotes()
-            : (IReadOnlyList<StreamTicker>)_marketData.GetStreamTickers();
+            : (IReadOnlyList<StreamTicker>)MarketData.GetStreamTickers();
 
         // Build ticker text for dual-TextBlock marquee (A + B leapfrog)
         var segment = new System.Text.StringBuilder();
@@ -524,7 +493,8 @@ public sealed partial class DashboardPage : Page
         // Called from Finnhub when news arrives — update Market Pulse on UI thread
         DispatcherQueue.TryEnqueue(() =>
         {
-            NewsRepeater.ItemsSource = news;
+            if (_newsRepeater is not null)
+                _newsRepeater.ItemsSource = news;
         });
     }
 
@@ -632,11 +602,16 @@ public sealed partial class DashboardPage : Page
             _currentChartTicker = ticker;
 
             var allPoints = string.IsNullOrEmpty(ticker)
-                ? await _marketData.GetPortfolioHistoryAsync(CancellationToken.None)
-                : await _marketData.GetStockHistoryAsync(ticker, CancellationToken.None);
+                ? await MarketData.GetPortfolioHistoryAsync(CancellationToken.None)
+                : await MarketData.GetStockHistoryAsync(ticker, CancellationToken.None);
 
             var points = FilterByTimeframe(allPoints, _activeTimeframe);
-            if (points.Count == 0) return;
+            if (points.Count == 0)
+            {
+                LivelineChart.Theme = ChartThemes.For(LivelineChart, _chartIsPositive);
+                LivelineChart.IsLoading = false; // Liveline then draws its "No data" message
+                return;
+            }
 
             // Convert to Liveline data points
             var livelineData = new List<LivelinePoint>(points.Count);
@@ -650,12 +625,9 @@ public sealed partial class DashboardPage : Page
             var lastValue = (double)points[^1].Value;
             var isPositive = points.Count >= 2 && points[^1].Value >= points[0].Value;
 
-            // Set theme color based on gain/loss
-            LivelineChart.Theme = new LivelineTheme
-            {
-                Color = isPositive ? "#2D6A4F" : "#B5342B",
-                IsDark = false
-            };
+            // Line colour follows gain/loss; surfaces follow the theme
+            _chartIsPositive = isPositive;
+            LivelineChart.Theme = ChartThemes.For(LivelineChart, isPositive);
 
             // Push data — Liveline handles smooth lerp animation
             LivelineChart.Data = livelineData;
@@ -667,6 +639,8 @@ public sealed partial class DashboardPage : Page
         }
         catch (Exception ex)
         {
+            LivelineChart.Theme = ChartThemes.For(LivelineChart, _chartIsPositive);
+            LivelineChart.IsLoading = false;
             System.Diagnostics.Debug.WriteLine($"Chart load error: {ex.Message}");
         }
     }
@@ -683,16 +657,14 @@ public sealed partial class DashboardPage : Page
 
         try
         {
-            var watchlist = await _marketData.GetWatchlistAsync(CancellationToken.None);
+            var watchlist = await MarketData.GetWatchlistAsync(CancellationToken.None);
             var stock = watchlist.FirstOrDefault(s => s.Ticker == ticker);
             if (stock == null) return;
 
             ChartLabel.Text = stock.Name.ToUpperInvariant();
             StockPrice.Text = $"${stock.Price:N2}";
             StockDelta.Text = $"{(stock.Pct >= 0 ? "+" : "")}{stock.Pct:N2}%";
-            StockDelta.Foreground = stock.Pct >= 0
-                ? (SolidColorBrush)Application.Current.Resources["MeridianGainBrush"]
-                : (SolidColorBrush)Application.Current.Resources["MeridianLossBrush"];
+            ThemeBrushes.SetForegroundKey(StockDelta, stock.Pct >= 0 ? "MeridianGainBrush" : "MeridianLossBrush");
 
             StockDetailPanel.Visibility = Visibility.Visible;
             BackButton.Visibility = Visibility.Visible;
@@ -705,16 +677,13 @@ public sealed partial class DashboardPage : Page
 
     // ── Holdings tap ──────────────────────────────────────────────────
 
-    private static string? ExtractTicker(object? dataContext)
+    // Item templates bind the records themselves (FeedView hands the repeaters the plain list)
+    private static string? ExtractTicker(object? dataContext) => dataContext switch
     {
-        if (dataContext is null) return null;
-        // Direct record match (non-MVUX paths)
-        if (dataContext is Holding h) return h.Ticker;
-        if (dataContext is Stock s) return s.Ticker;
-        // MVUX proxies don't match the original record type — use reflection
-        var prop = dataContext.GetType().GetProperty("Ticker");
-        return prop?.GetValue(dataContext) as string;
-    }
+        Holding h => h.Ticker,
+        Stock s => s.Ticker,
+        _ => null,
+    };
 
     private async void OnHoldingTapped(object sender, TappedRoutedEventArgs e)
     {
@@ -729,8 +698,8 @@ public sealed partial class DashboardPage : Page
         // Clear previous selection
         if (_selectedHoldingBorder != null)
         {
-            _selectedHoldingBorder.BorderBrush = DefaultBorderBrush;
-            _selectedHoldingBorder.Background = TransparentBg;
+            ThemeBrushes.SetBorderBrushKey(_selectedHoldingBorder, DefaultBorderKey);
+            ThemeBrushes.SetBackgroundKey(_selectedHoldingBorder, NoBackgroundKey);
         }
         if (_selectedHoldingDot != null)
             _selectedHoldingDot.Visibility = Visibility.Collapsed;
@@ -745,8 +714,8 @@ public sealed partial class DashboardPage : Page
         {
             // Highlight new selection
             _selectedHoldingBorder = tappedBorder;
-            tappedBorder.BorderBrush = HoverBorderBrush;
-            tappedBorder.Background = HoverBgBrush;
+            ThemeBrushes.SetBorderBrushKey(tappedBorder, HoverBorderKey);
+            ThemeBrushes.SetBackgroundKey(tappedBorder, HoverBackgroundKey);
 
             // Find and show the ActiveDot
             _selectedHoldingDot = FindActiveDot(tappedBorder);
@@ -776,8 +745,8 @@ public sealed partial class DashboardPage : Page
         // Clear holding selection
         if (_selectedHoldingBorder != null)
         {
-            _selectedHoldingBorder.BorderBrush = DefaultBorderBrush;
-            _selectedHoldingBorder.Background = TransparentBg;
+            ThemeBrushes.SetBorderBrushKey(_selectedHoldingBorder, DefaultBorderKey);
+            ThemeBrushes.SetBackgroundKey(_selectedHoldingBorder, NoBackgroundKey);
             _selectedHoldingBorder = null;
         }
         if (_selectedHoldingDot != null)
@@ -881,32 +850,10 @@ public sealed partial class DashboardPage : Page
 
     private static void UpdateDayRangeBar(Border panel)
     {
-        var ticker = ExtractTicker(panel.DataContext);
-        if (ticker == null || panel.DataContext == null) return;
+        if (panel.DataContext is not Stock stock) return;
+        if (FindTaggedElement<Grid>(panel, "DayRange") is not { } rangeGrid) return;
 
-        var type = panel.DataContext.GetType();
-        var ratioProp = type.GetProperty("DayRangeRatio");
-        if (ratioProp?.GetValue(panel.DataContext) is not double ratio) return;
-
-        // Find the Grid with 3 columns inside the panel (fill, dot, remainder)
-        static Grid? FindRangeGrid(DependencyObject parent)
-        {
-            var count = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChildrenCount(parent);
-            for (var i = 0; i < count; i++)
-            {
-                var child = Microsoft.UI.Xaml.Media.VisualTreeHelper.GetChild(parent, i);
-                if (child is Grid g && g.ColumnDefinitions.Count == 3
-                    && g.Height is 6)
-                    return g;
-                var found = FindRangeGrid(child);
-                if (found != null) return found;
-            }
-            return null;
-        }
-
-        var rangeGrid = FindRangeGrid(panel);
-        if (rangeGrid == null) return;
-
+        var ratio = stock.DayRangeRatio;
         rangeGrid.ColumnDefinitions[0].Width = new GridLength(ratio, GridUnitType.Star);
         rangeGrid.ColumnDefinitions[2].Width = new GridLength(1.0 - ratio, GridUnitType.Star);
     }
@@ -1045,8 +992,8 @@ public sealed partial class DashboardPage : Page
     {
         if (sender is Border b)
         {
-            b.BorderBrush = HoverBorderBrush;
-            b.Background = HoverBgBrush;
+            ThemeBrushes.SetBorderBrushKey(b, HoverBorderKey);
+            ThemeBrushes.SetBackgroundKey(b, HoverBackgroundKey);
 
             // Weighted Paper: press-down-then-lift spring animation
             AnimateWeightedPaperEnter(b);
@@ -1067,8 +1014,8 @@ public sealed partial class DashboardPage : Page
         {
             // Don't clear highlight on the selected holding
             if (b == _selectedHoldingBorder) return;
-            b.BorderBrush = DefaultBorderBrush;
-            b.Background = TransparentBg;
+            ThemeBrushes.SetBorderBrushKey(b, DefaultBorderKey);
+            ThemeBrushes.SetBackgroundKey(b, NoBackgroundKey);
 
             // Weighted Paper: return spring
             AnimateWeightedPaperExit(b);
@@ -1080,12 +1027,12 @@ public sealed partial class DashboardPage : Page
 
     private void OnRowPointerEntered(object sender, PointerRoutedEventArgs e)
     {
-        if (sender is Border b) b.Background = HoverBgBrush;
+        if (sender is Border b) ThemeBrushes.SetBackgroundKey(b, HoverBackgroundKey);
     }
 
     private void OnRowPointerExited(object sender, PointerRoutedEventArgs e)
     {
-        if (sender is Border b) b.Background = TransparentBg;
+        if (sender is Border b) ThemeBrushes.SetBackgroundKey(b, NoBackgroundKey);
     }
 
     // News item hover slide (translateX 4px per spec)
@@ -1105,7 +1052,7 @@ public sealed partial class DashboardPage : Page
     {
         if (sender is Border b)
         {
-            b.BorderBrush = HoverBorderBrush;
+            ThemeBrushes.SetBorderBrushKey(b, HoverBorderKey);
 
             // Card shadow: subtle lift (skip ChartCard — has its own transforms)
             if (sender != ChartCard)
@@ -1125,7 +1072,7 @@ public sealed partial class DashboardPage : Page
     {
         if (sender is Border b)
         {
-            b.BorderBrush = DefaultBorderBrush;
+            ThemeBrushes.SetBorderBrushKey(b, DefaultBorderKey);
 
             if (sender != ChartCard)
                 AnimateCardLift(b, false);
@@ -1210,15 +1157,36 @@ public sealed partial class DashboardPage : Page
 
     // ── Session Warmth ───────────────────────────────────────────────
 
-    private void UpdateSessionWarmth()
+    private void UpdateSessionWarmth(bool force = false)
     {
         var elapsed = (DateTime.UtcNow - _sessionStartUtc).TotalSeconds;
         var hueShift = Math.Min(elapsed * 0.02, 25.0);
-        if (hueShift < 0.1) return; // No visible change yet
+        if (hueShift < 0.1 && !force) return; // No visible change yet
 
-        Orb1Center.Color = HslToColor(OrbBaseHsl[0].H + hueShift, OrbBaseHsl[0].S, OrbBaseHsl[0].L, OrbBaseHsl[0].A);
-        Orb2Center.Color = HslToColor(OrbBaseHsl[1].H + hueShift, OrbBaseHsl[1].S, OrbBaseHsl[1].L, OrbBaseHsl[1].A);
-        Orb3Center.Color = HslToColor(OrbBaseHsl[2].H + hueShift, OrbBaseHsl[2].S, OrbBaseHsl[2].L, OrbBaseHsl[2].A);
+        GradientStop[] stops = [Orb1Center, Orb2Center, Orb3Center];
+        for (var i = 0; i < stops.Length; i++)
+        {
+            var baseColor = ThemeLookup.Color(this, OrbBases[i].Key);
+            var (h, sat, l) = ColorToHsl(baseColor);
+            stops[i].Color = HslToColor(h + OrbBases[i].HueOffset + hueShift, sat, l, baseColor.A);
+        }
+    }
+
+    private static (double H, double S, double L) ColorToHsl(Windows.UI.Color c)
+    {
+        double r = c.R / 255.0, g = c.G / 255.0, b = c.B / 255.0;
+        double max = Math.Max(r, Math.Max(g, b)), min = Math.Min(r, Math.Min(g, b));
+        double l = (max + min) / 2, h = 0, sat = 0;
+        if (max != min)
+        {
+            var d = max - min;
+            sat = l > 0.5 ? d / (2 - max - min) : d / (max + min);
+            h = max == r ? (g - b) / d + (g < b ? 6 : 0)
+                : max == g ? (b - r) / d + 2
+                : (r - g) / d + 4;
+            h *= 60;
+        }
+        return (h, sat, l);
     }
 
     private static Windows.UI.Color HslToColor(double h, double s, double l, byte a)
@@ -1245,12 +1213,7 @@ public sealed partial class DashboardPage : Page
 
     // ── Data-Driven Braille Helper ───────────────────────────────────
 
-    private static double ExtractPct(object? dataContext)
-    {
-        if (dataContext is Stock s) return (double)s.Pct;
-        try { return (double)((dynamic)dataContext!).Pct; }
-        catch { return 0; }
-    }
+    private static double ExtractPct(object? dataContext) => dataContext is Stock s ? (double)s.Pct : 0;
 
     // ── Weighted Paper ───────────────────────────────────────────────
 
@@ -1401,62 +1364,20 @@ public sealed partial class DashboardPage : Page
 
     private void OnWatchlistScrollChanged(object sender, ScrollViewerViewChangedEventArgs e)
     {
-        if (sender is not ScrollViewer sv) return;
+        if (sender is not ScrollViewer sv || sv.Parent is not Grid host) return;
         bool atTop = sv.VerticalOffset < 4;
         bool atBottom = sv.ScrollableHeight < 1 || sv.VerticalOffset + sv.ViewportHeight >= sv.ScrollableHeight - 4;
 
-        WatchlistTopMask.Opacity = atTop ? 0 : 1;
-        WatchlistBottomMask.Opacity = atBottom ? 0 : 1;
-    }
-
-    // ── Empty State Gravity ──────────────────────────────────────────
-
-    private bool _wasEmpty;
-
-    private void CheckWatchlistEmpty()
-    {
-        var hasSearch = !string.IsNullOrEmpty(SearchBox.Text);
-        // ItemsRepeater inside ScrollViewer — check if repeater has materialized items
-        bool isEmpty = hasSearch && GetRepeaterItemCount() == 0;
-
-        if (isEmpty == _wasEmpty) return;
-        _wasEmpty = isEmpty;
-
-        WatchlistEmptyState.Visibility = isEmpty ? Visibility.Visible : Visibility.Collapsed;
-        WatchlistCard.BorderBrush = isEmpty
-            ? (SolidColorBrush)Application.Current.Resources["MeridianTextMutedBrush"]
-            : DefaultBorderBrush;
-    }
-
-    private int GetRepeaterItemCount()
-    {
-        // Walk into the ScrollViewer to find the ItemsRepeater and count children
-        var count = VisualTreeHelper.GetChildrenCount(WatchlistScrollViewer);
-        for (int i = 0; i < count; i++)
+        foreach (var child in host.Children)
         {
-            var child = VisualTreeHelper.GetChild(WatchlistScrollViewer, i);
-            if (child is ItemsRepeater repeater)
-                return VisualTreeHelper.GetChildrenCount(repeater);
-            // ScrollViewer wraps content in a ScrollContentPresenter
-            var innerCount = VisualTreeHelper.GetChildrenCount(child);
-            for (int j = 0; j < innerCount; j++)
-            {
-                var inner = VisualTreeHelper.GetChild(child, j);
-                if (inner is ItemsRepeater rep)
-                    return VisualTreeHelper.GetChildrenCount(rep);
-            }
+            if (child is Border { Tag: "TopMask" } top) top.Opacity = atTop ? 0 : 1;
+            else if (child is Border { Tag: "BottomMask" } bottom) bottom.Opacity = atBottom ? 0 : 1;
         }
-        return -1; // unknown — don't trigger empty state
     }
 
     // ── Weight Whisper Helper ────────────────────────────────────────
 
-    private static double ExtractMarketValue(object? dataContext)
-    {
-        if (dataContext is Holding h) return (double)h.MarketValue;
-        try { return (double)((dynamic)dataContext!).MarketValue; }
-        catch { return 0; }
-    }
+    private static double ExtractMarketValue(object? dataContext) => dataContext is Holding h ? (double)h.MarketValue : 0;
 
     // ── Chart Data Settle ────────────────────────────────────────────
 
@@ -1549,19 +1470,15 @@ public sealed partial class DashboardPage : Page
 
     private void UpdateTimeframeStyles()
     {
-        var gainBg = (SolidColorBrush)Application.Current.Resources["MeridianGainBgTintBrush"];
-        var gainFg = (SolidColorBrush)Application.Current.Resources["MeridianGainBrush"];
-        var subtleFg = (SolidColorBrush)Application.Current.Resources["MeridianTextSubtleBrush"];
-
         foreach (var child in TimeframeSelector.Children)
         {
             if (child is Button b && b.Tag is string tf)
             {
                 bool active = tf == _activeTimeframe;
-                b.Background = active ? gainBg : TransparentBg;
-                b.Foreground = active ? gainFg : subtleFg;
+                ThemeBrushes.SetBackgroundKey(b, active ? "MeridianGainBgTintBrush" : NoBackgroundKey);
+                ThemeBrushes.SetForegroundKey(b, active ? "MeridianGainBrush" : "MeridianTextSubtleBrush");
+                ThemeBrushes.SetBorderBrushKey(b, active ? "MeridianGainBrush" : NoBackgroundKey);
                 b.BorderThickness = active ? new Thickness(0, 0, 0, 2) : new Thickness(0);
-                b.BorderBrush = active ? gainFg : null;
             }
         }
     }
@@ -1622,13 +1539,13 @@ public sealed partial class DashboardPage : Page
     {
         // WinUI TextBox overrides BorderBrush in focused VisualState,
         // so we animate the wrapper Border instead
-        SearchFocusRing.BorderBrush = (SolidColorBrush)Application.Current.Resources["MeridianAccentBrush"];
+        ThemeBrushes.SetBorderBrushKey(SearchFocusRing, HoverBorderKey);
         SearchFocusRing.BorderThickness = new Thickness(2);
     }
 
     private void OnSearchUnfocused(object sender, RoutedEventArgs e)
     {
-        SearchFocusRing.BorderBrush = DefaultBorderBrush;
+        ThemeBrushes.SetBorderBrushKey(SearchFocusRing, DefaultBorderKey);
         SearchFocusRing.BorderThickness = new Thickness(1);
     }
 

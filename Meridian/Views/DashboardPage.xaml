@@ -2,31 +2,33 @@
       xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
       xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
       xmlns:utu="using:Uno.Toolkit.UI"
+      xmlns:mvux="using:Uno.Extensions.Reactive.UI"
       xmlns:ll="using:Liveline"
       xmlns:controls="using:Meridian.Controls"
       xmlns:views="using:Meridian.Views"
       xmlns:converters="using:Meridian.Converters"
+      xmlns:helpers="using:Meridian.Helpers"
       xmlns:models="using:Meridian.Models"
-      Background="{ThemeResource MeridianBackgroundBrush}">
+      Background="{ThemeResource BackgroundBrush}">
 
     <Page.Resources>
-        <converters:TagToBrushConverter x:Key="TagToBrush" />
-        <converters:GainLossBrushConverter x:Key="GainLossBrush" />
+        <converters:TagKeyConverter x:Key="TagKey" />
+        <converters:GainLossKeyConverter x:Key="GainLossKey" />
         <converters:DecimalFormatConverter x:Key="DecimalFormat" />
         <converters:IsPositiveConverter x:Key="IsPositive" />
         <converters:PrefixSuffixConverter x:Key="PrefixSuffix" />
     </Page.Resources>
 
     <Grid>
-    <!-- Ambient orbs (session warmth — hue drifts warmer over time) -->
+    <!-- Ambient orbs (session warmth: hue drifts warmer over time, base colours from the theme) -->
     <Grid x:Name="AmbientOrbLayer" IsHitTestVisible="False">
         <Ellipse Width="600" Height="600"
                  HorizontalAlignment="Left" VerticalAlignment="Top"
                  Margin="-150,-100,0,0">
             <Ellipse.Fill>
                 <RadialGradientBrush>
-                    <GradientStop x:Name="Orb1Center" Color="#0A2D6A4F" Offset="0" />
-                    <GradientStop Color="#00F6F4F0" Offset="1" />
+                    <GradientStop x:Name="Orb1Center" Color="{ThemeResource MeridianOrbGreenColor}" Offset="0" />
+                    <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="1" />
                 </RadialGradientBrush>
             </Ellipse.Fill>
         </Ellipse>
@@ -35,8 +37,8 @@
                  Margin="0,0,-80,0">
             <Ellipse.Fill>
                 <RadialGradientBrush>
-                    <GradientStop x:Name="Orb2Center" Color="#08C9A96E" Offset="0" />
-                    <GradientStop Color="#00F6F4F0" Offset="1" />
+                    <GradientStop x:Name="Orb2Center" Color="{ThemeResource MeridianOrbGoldColor}" Offset="0" />
+                    <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="1" />
                 </RadialGradientBrush>
             </Ellipse.Fill>
         </Ellipse>
@@ -45,14 +47,15 @@
                  Margin="200,0,0,-60">
             <Ellipse.Fill>
                 <RadialGradientBrush>
-                    <GradientStop x:Name="Orb3Center" Color="#062D6A4F" Offset="0" />
-                    <GradientStop Color="#00F6F4F0" Offset="1" />
+                    <GradientStop x:Name="Orb3Center" Color="{ThemeResource MeridianOrbTealColor}" Offset="0" />
+                    <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="1" />
                 </RadialGradientBrush>
             </Ellipse.Fill>
         </Ellipse>
     </Grid>
-    <ScrollViewer>
-        <Grid MaxWidth="1400" HorizontalAlignment="Center" Padding="32,20">
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <Grid MaxWidth="{StaticResource MeridianContentMaxWidth}" HorizontalAlignment="Stretch"
+              Padding="{utu:Responsive Narrow={StaticResource MeridianPagePaddingCompact}, Normal={StaticResource MeridianPagePadding}}">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -72,36 +75,38 @@
                 <StackPanel Grid.Column="0" Orientation="Horizontal"
                             Spacing="12" VerticalAlignment="Center">
                     <TextBlock Text="Meridian"
-                               FontFamily="{StaticResource InstrumentSerifItalicFont}"
-                               FontSize="26"
-                               Foreground="{ThemeResource MeridianTextPrimaryBrush}" />
+                               Style="{StaticResource MeridianBrandStyle}"
+                               Foreground="{ThemeResource OnSurfaceBrush}" />
                     <controls:BrailleRevealControl
                                Text="CAPITAL TERMINAL"
-                               FontFamily="{StaticResource OutfitFont}"
-                               FontSize="10" FontWeight="Medium"
                                Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                               CharacterSpacing="120"
                                VerticalAlignment="Center"
+                               Visibility="{utu:Responsive Narrow=Collapsed, Normal=Visible}"
                                DelayMs="800" StaggerMs="50" />
                 </StackPanel>
 
                 <StackPanel Grid.Column="2" Orientation="Horizontal"
                             Spacing="20" VerticalAlignment="Center">
                     <StackPanel Orientation="Horizontal" Spacing="6">
-                        <TextBlock Text="⠋" FontSize="14"
+                        <TextBlock Text="⠋"
+                                   Style="{StaticResource MeridianGlyphStyle}"
                                    Foreground="{ThemeResource MeridianGainBrush}"
                                    x:Name="BrailleSpinner"
                                    AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock Text="NYSE Open" FontSize="11" FontWeight="Medium"
-                                   Foreground="{ThemeResource MeridianTextMutedBrush}"
+                        <TextBlock Text="NYSE Open"
+                                   Style="{StaticResource MeridianCaptionStyle}"
+                                   Foreground="{ThemeResource OnSurfaceVariantBrush}"
+                                   VerticalAlignment="Center"
                                    x:Uid="Dashboard.Label.MarketStatus" />
                     </StackPanel>
                     <Border Width="1" Height="14"
-                            Background="{ThemeResource MeridianBorderBrush}" />
+                            Background="{ThemeResource OutlineVariantBrush}"
+                            Visibility="{utu:Responsive Narrow=Collapsed, Normal=Visible}" />
                     <TextBlock x:Name="ClockText"
-                               FontFamily="{StaticResource IBMPlexMonoFont}"
-                               FontSize="12"
-                               Foreground="{ThemeResource MeridianTextMutedBrush}" />
+                               Style="{StaticResource MeridianFigureSmallStyle}"
+                               Foreground="{ThemeResource OnSurfaceVariantBrush}"
+                               VerticalAlignment="Center"
+                               Visibility="{utu:Responsive Narrow=Collapsed, Normal=Visible}" />
                 </StackPanel>
             </Grid>
 
@@ -110,7 +115,7 @@
                     Padding="0,8"
                     Height="33"
                     BorderThickness="0,1"
-                    BorderBrush="{ThemeResource MeridianBorderBrush}">
+                    BorderBrush="{ThemeResource OutlineVariantBrush}">
                 <Grid x:Name="TickerTapeContainer">
                     <Grid.Clip>
                         <RectangleGeometry x:Name="TickerClip" />
@@ -118,8 +123,7 @@
                     <!-- Dual-TextBlock marquee: A and B leapfrog for seamless infinite scroll -->
                     <TextBlock x:Name="TickerTapeTextA"
                                AutomationProperties.AccessibilityView="Raw"
-                               FontFamily="{StaticResource IBMPlexMonoFont}"
-                               FontSize="11"
+                               Style="{StaticResource MeridianFigureCaptionStyle}"
                                Foreground="{ThemeResource MeridianGainBrush}"
                                MaxLines="1" TextTrimming="None">
                         <TextBlock.RenderTransform>
@@ -128,8 +132,7 @@
                     </TextBlock>
                     <TextBlock x:Name="TickerTapeTextB"
                                AutomationProperties.AccessibilityView="Raw"
-                               FontFamily="{StaticResource IBMPlexMonoFont}"
-                               FontSize="11"
+                               Style="{StaticResource MeridianFigureCaptionStyle}"
                                Foreground="{ThemeResource MeridianGainBrush}"
                                MaxLines="1" TextTrimming="None">
                         <TextBlock.RenderTransform>
@@ -140,16 +143,16 @@
                     <Border HorizontalAlignment="Left" Width="50" IsHitTestVisible="False">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                <GradientStop Color="{StaticResource MeridianBackground}" Offset="0" />
-                                <GradientStop Color="{StaticResource MeridianBackgroundTransparent}" Offset="1" />
+                                <GradientStop Color="{ThemeResource BackgroundColor}" Offset="0" />
+                                <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="1" />
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
                     <Border HorizontalAlignment="Right" Width="50" IsHitTestVisible="False">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                <GradientStop Color="{StaticResource MeridianBackgroundTransparent}" Offset="0" />
-                                <GradientStop Color="{StaticResource MeridianBackground}" Offset="1" />
+                                <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="0" />
+                                <GradientStop Color="{ThemeResource BackgroundColor}" Offset="1" />
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
@@ -157,95 +160,119 @@
             </Border>
 
             <!-- ═══════════ ROW 2: PORTFOLIO HERO ═══════════ -->
-            <Grid Grid.Row="2" Margin="0,0,0,24">
+            <Grid Grid.Row="2" Margin="0,0,0,24" RowSpacing="{utu:Responsive Narrow=16, Normal=0}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <StackPanel Grid.Column="0" Spacing="2">
                     <TextBlock Style="{StaticResource SectionLabel}"
                                Text="TOTAL PORTFOLIO VALUE"
                                CharacterSpacing="140"
                                x:Uid="Dashboard.Label.PortfolioValue" />
-                    <TextBlock x:Name="HeroPortfolioValue"
-                               FontFamily="{StaticResource InstrumentSerifFont}"
-                               FontSize="62" FontWeight="Normal"
-                               Foreground="{ThemeResource MeridianTextPrimaryBrush}"
-                               LineHeight="68" Margin="0,-4,0,0" />
-                    <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,2,0,0">
-                        <Border x:Name="GainPill" CornerRadius="18"
-                                Background="{ThemeResource MeridianGainBgTintBrush}"
-                                Padding="14,8"
-                                RenderTransformOrigin="0.5,0.5">
-                            <Border.RenderTransform>
-                                <ScaleTransform x:Name="GainPillScale" />
-                            </Border.RenderTransform>
-                            <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Viewbox Width="10" Height="10" VerticalAlignment="Center">
-                                    <Polygon x:Name="GainArrowPolygon" Points="5,0 10,8 0,8"
-                                             Fill="{ThemeResource MeridianGainBrush}" />
-                                </Viewbox>
-                                <TextBlock x:Name="HeroGainValue"
-                                           FontFamily="{StaticResource IBMPlexMonoMediumFont}"
-                                           FontSize="14"
-                                           Foreground="{ThemeResource MeridianGainBrush}" />
-                                <TextBlock x:Name="HeroGainPct"
-                                           FontFamily="{StaticResource IBMPlexMonoMediumFont}"
-                                           FontSize="13" Opacity="0.7"
-                                           Foreground="{ThemeResource MeridianGainBrush}" />
-                            </StackPanel>
-                        </Border>
-                        <TextBlock Text="all time unrealized"
-                                   FontSize="11" FontWeight="Medium"
-                                   Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                   VerticalAlignment="Center"
-                                   x:Uid="Dashboard.Label.Unrealized" />
-                    </StackPanel>
+                    <mvux:FeedView Source="{Binding Portfolio}"
+                                   Tag="No holdings yet, so there is no portfolio value.">
+                        <mvux:FeedView.ValueTemplate>
+                            <DataTemplate>
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="{Binding Data.ValueText}"
+                                               AutomationProperties.Name="{Binding Data.AccessibleName}"
+                                               Style="{utu:Responsive Narrow={StaticResource MeridianHeroNumberCompactStyle}, Normal={StaticResource MeridianHeroNumberStyle}}"
+                                               Foreground="{ThemeResource OnSurfaceBrush}"
+                                               Margin="0,-4,0,0" />
+                                    <StackPanel Orientation="Horizontal" Spacing="14" Margin="0,2,0,0">
+                                        <Border CornerRadius="{StaticResource MeridianPillCornerRadius}"
+                                                helpers:ThemeBrushes.BackgroundKey="{Binding Data.IsPositive, Converter={StaticResource GainLossKey}, ConverterParameter=Tint}"
+                                                Padding="14,8"
+                                                RenderTransformOrigin="0.5,0.5"
+                                                Loaded="OnGainPillLoaded">
+                                            <Border.RenderTransform>
+                                                <ScaleTransform />
+                                            </Border.RenderTransform>
+                                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                                <Viewbox Width="10" Height="10" VerticalAlignment="Center">
+                                                    <Polygon Points="5,0 10,8 0,8"
+                                                             helpers:ThemeBrushes.FillKey="{Binding Data.IsPositive, Converter={StaticResource GainLossKey}}" />
+                                                </Viewbox>
+                                                <TextBlock Text="{Binding Data.GainText}"
+                                                           Style="{StaticResource MeridianFigureStrongStyle}"
+                                                           helpers:ThemeBrushes.ForegroundKey="{Binding Data.IsPositive, Converter={StaticResource GainLossKey}}" />
+                                                <TextBlock Text="{Binding Data.PctText}"
+                                                           Style="{StaticResource MeridianFigureStrongSmallStyle}"
+                                                           Opacity="0.7"
+                                                           helpers:ThemeBrushes.ForegroundKey="{Binding Data.IsPositive, Converter={StaticResource GainLossKey}}" />
+                                            </StackPanel>
+                                        </Border>
+                                        <TextBlock Text="all time unrealized"
+                                                   Style="{StaticResource MeridianCaptionStyle}"
+                                                   Foreground="{ThemeResource MeridianTextSubtleBrush}"
+                                                   VerticalAlignment="Center"
+                                                   x:Uid="Dashboard.Label.Unrealized" />
+                                    </StackPanel>
+                                </StackPanel>
+                            </DataTemplate>
+                        </mvux:FeedView.ValueTemplate>
+                    </mvux:FeedView>
                 </StackPanel>
 
-                <!-- Index Cards (3 cards = 360px to match sidebar width) -->
-                <ItemsRepeater Grid.Column="1" VerticalAlignment="Bottom"
-                               HorizontalAlignment="Right" Width="360"
-                               ItemsSource="{Binding IndexTickers}">
-                    <ItemsRepeater.Layout>
-                        <StackLayout Orientation="Horizontal" Spacing="6" />
-                    </ItemsRepeater.Layout>
-                    <ItemsRepeater.ItemTemplate>
-                        <DataTemplate x:DataType="models:IndexTicker">
-                            <Border CornerRadius="12" BorderThickness="1"
-                                    BorderBrush="{ThemeResource MeridianBorderBrush}"
-                                    Background="{ThemeResource MeridianCardBrush}"
-                                    Padding="12,8" Width="116">
-                                <StackPanel Spacing="2">
-                                    <TextBlock Text="{x:Bind Name}"
-                                               FontSize="10" FontWeight="SemiBold"
-                                               Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                               CharacterSpacing="60" />
-                                    <TextBlock Text="{x:Bind Value}"
-                                               FontFamily="{StaticResource IBMPlexMonoMediumFont}"
-                                               FontSize="14" />
-                                    <TextBlock Text="{x:Bind Change}"
-                                               FontFamily="{StaticResource IBMPlexMonoMediumFont}"
-                                               FontSize="11"
-                                               Foreground="{x:Bind IsUp, Converter={StaticResource GainLossBrush}}" />
-                                </StackPanel>
-                            </Border>
+                <!-- Index Cards (3 cards match the sidebar width on desktop, wrap under the hero on phones) -->
+                <mvux:FeedView Grid.Row="{utu:Responsive Narrow=1, Normal=0}"
+                               Grid.Column="{utu:Responsive Narrow=0, Normal=1}"
+                               VerticalAlignment="Bottom"
+                               HorizontalAlignment="{utu:Responsive Narrow=Left, Normal=Right}"
+                               Source="{Binding IndexTickers}"
+                               Tag="Index quotes are not available.">
+                    <mvux:FeedView.ValueTemplate>
+                        <DataTemplate>
+                            <ItemsRepeater ItemsSource="{Binding Data}">
+                                <ItemsRepeater.Layout>
+                                    <StackLayout Orientation="Horizontal" Spacing="6" />
+                                </ItemsRepeater.Layout>
+                                <ItemsRepeater.ItemTemplate>
+                                    <DataTemplate x:DataType="models:IndexTicker">
+                                        <Border Style="{StaticResource MeridianTile}"
+                                                Padding="{StaticResource MeridianTilePadding}" Width="112">
+                                            <StackPanel Spacing="2">
+                                                <TextBlock Text="{x:Bind Name}"
+                                                           Style="{StaticResource MeridianMicroStyle}"
+                                                           Foreground="{ThemeResource MeridianTextSubtleBrush}"
+                                                           CharacterSpacing="60" />
+                                                <TextBlock Text="{x:Bind Value}"
+                                                           Style="{StaticResource MeridianFigureStrongStyle}"
+                                                           Foreground="{ThemeResource OnSurfaceBrush}" />
+                                                <TextBlock Text="{x:Bind Change}"
+                                                           Style="{StaticResource MeridianFigureCaptionStyle}"
+                                                           helpers:ThemeBrushes.ForegroundKey="{x:Bind IsUp, Converter={StaticResource GainLossKey}}" />
+                                            </StackPanel>
+                                        </Border>
+                                    </DataTemplate>
+                                </ItemsRepeater.ItemTemplate>
+                            </ItemsRepeater>
                         </DataTemplate>
-                    </ItemsRepeater.ItemTemplate>
-                </ItemsRepeater>
+                    </mvux:FeedView.ValueTemplate>
+                </mvux:FeedView>
             </Grid>
 
             <!-- ═══════════ ROW 3: MAIN CONTENT GRID ═══════════ -->
+            <!-- Wide: content + 360 sidebar. Narrower: the sidebar moves under the content. -->
             <Grid Grid.Row="3">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="20" />
-                    <ColumnDefinition Width="360" />
+                    <ColumnDefinition Width="{utu:Responsive Narrow=0, Wide=20}" />
+                    <ColumnDefinition Width="{utu:Responsive Narrow=0, Wide=360}" />
                 </Grid.ColumnDefinitions>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
                 <!-- ─── LEFT COLUMN ─── -->
-                <Grid Grid.Column="0">
+                <Grid Grid.Column="0" Grid.ColumnSpan="{utu:Responsive Narrow=3, Wide=1}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -253,10 +280,8 @@
 
                     <!-- PERFORMANCE CHART CARD -->
                     <Grid Grid.Row="0">
-                    <Border x:Name="ChartCard" CornerRadius="16" BorderThickness="1"
-                            BorderBrush="{ThemeResource MeridianBorderBrush}"
-                            Background="{ThemeResource MeridianCardBrush}"
-                            Padding="28,24,28,16"
+                    <Border x:Name="ChartCard" Style="{StaticResource MeridianCard}"
+                            Padding="{utu:Responsive Narrow={StaticResource MeridianCardPaddingCompact}, Normal='28,24,28,16'}"
                             PointerEntered="OnChartCardPointerEntered"
                             PointerExited="OnChartCardPointerExited">
                         <Border.RenderTransform>
@@ -265,24 +290,26 @@
                         <Grid x:Name="ChartContentLayer">
                         <StackPanel Spacing="16">
                             <!-- Chart header: dynamic for portfolio vs stock detail -->
-                            <Grid>
+                            <Grid RowSpacing="12">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="*" />
                                     <ColumnDefinition Width="Auto" />
                                 </Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="Auto" />
+                                    <RowDefinition Height="Auto" />
+                                </Grid.RowDefinitions>
 
                                 <StackPanel Orientation="Horizontal" Spacing="10">
                                     <!-- Back button (visible in stock detail mode) -->
                                     <Button x:Name="BackButton" Visibility="Collapsed"
                                             Click="OnBackButtonClick"
-                                            Width="28" Height="28" Padding="0"
-                                            CornerRadius="8" BorderThickness="1"
-                                            BorderBrush="{ThemeResource MeridianBorderBrush}"
-                                            Background="Transparent"
-                                            Foreground="{ThemeResource MeridianTextPrimaryBrush}"
-                                            VerticalAlignment="Center">
+                                            Style="{StaticResource MeridianIconButtonStyle}"
+                                            Width="28" Height="28"
+                                            VerticalAlignment="Center"
+                                            AutomationProperties.Name="Back to portfolio chart">
                                         <FontIcon Glyph="&#xE72B;" FontSize="12"
-                                                  Foreground="{ThemeResource MeridianTextPrimaryBrush}" />
+                                                  Foreground="{ThemeResource OnSurfaceBrush}" />
                                     </Button>
 
                                     <StackPanel>
@@ -293,26 +320,21 @@
                                         <StackPanel x:Name="StockDetailPanel" Visibility="Collapsed"
                                                     Orientation="Horizontal" Spacing="8" Margin="0,3,0,0">
                                             <TextBlock x:Name="StockPrice"
-                                                       FontFamily="{StaticResource IBMPlexMonoMediumFont}"
-                                                       FontSize="18" VerticalAlignment="Center" />
+                                                       Style="{StaticResource MeridianFigureTitleStyle}"
+                                                       FontWeight="Normal"
+                                                       Foreground="{ThemeResource OnSurfaceBrush}"
+                                                       VerticalAlignment="Center" />
                                             <TextBlock x:Name="StockDelta"
+                                                       Style="{StaticResource MeridianFigureSmallStyle}"
                                                        FontFamily="{StaticResource IBMPlexMonoMediumFont}"
-                                                       FontSize="12" VerticalAlignment="Center" />
-                                            <Button Content="DETAILS" FontSize="10" FontWeight="Bold"
-                                                    Padding="10,0" CornerRadius="6" BorderThickness="1"
-                                                    Height="22" MinHeight="0" VerticalAlignment="Center"
-                                                    BorderBrush="{ThemeResource MeridianBorderBrush}"
-                                                    Foreground="{ThemeResource MeridianTextPrimaryBrush}"
-                                                    Background="Transparent"
+                                                       VerticalAlignment="Center" />
+                                            <Button Content="DETAILS"
+                                                    Style="{StaticResource MeridianPillButtonStyle}"
                                                     Click="OnChartDetailsButtonClick"
                                                     AutomationProperties.Name="View stock details"
                                                     x:Uid="Dashboard.Button.ChartDetails" />
-                                            <Button Content="TRADE" FontSize="10" FontWeight="Bold"
-                                                    Padding="10,0" CornerRadius="6" BorderThickness="1"
-                                                    Height="22" MinHeight="0" VerticalAlignment="Center"
-                                                    BorderBrush="{ThemeResource MeridianAccentBrush}"
-                                                    Foreground="{ThemeResource MeridianAccentBrush}"
-                                                    Background="{ThemeResource MeridianAccentBgTintBrush}"
+                                            <Button Content="TRADE"
+                                                    Style="{StaticResource MeridianPillAccentButtonStyle}"
                                                     Click="OnChartTradeButtonClick"
                                                     AutomationProperties.Name="Open trade drawer"
                                                     x:Uid="Dashboard.Button.ChartTrade" />
@@ -320,30 +342,17 @@
                                     </StackPanel>
                                 </StackPanel>
 
-                                <!-- Timeframe selector (ink spread on click) -->
-                                <StackPanel x:Name="TimeframeSelector" Grid.Column="1"
+                                <!-- Timeframe selector (ink spread on click); under the title on phones -->
+                                <StackPanel x:Name="TimeframeSelector"
+                                            Grid.Row="{utu:Responsive Narrow=1, Normal=0}"
+                                            Grid.Column="{utu:Responsive Narrow=0, Normal=1}"
                                             Orientation="Horizontal" Spacing="2">
-                                    <Button Content="1D" Tag="1D" FontSize="10" Padding="8,4" CornerRadius="6"
-                                            Background="Transparent" Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                            BorderThickness="0" Click="OnTimeframeClick" />
-                                    <Button Content="1W" Tag="1W" FontSize="10" Padding="8,4" CornerRadius="6"
-                                            Background="Transparent" Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                            BorderThickness="0" Click="OnTimeframeClick" />
-                                    <Button Content="1M" Tag="1M" FontSize="10" Padding="8,4" CornerRadius="6"
-                                            Background="Transparent" Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                            BorderThickness="0" Click="OnTimeframeClick" />
-                                    <Button Content="3M" Tag="3M" FontSize="10" Padding="8,4" CornerRadius="6"
-                                            Background="{ThemeResource MeridianGainBgTintBrush}"
-                                            Foreground="{ThemeResource MeridianGainBrush}"
-                                            BorderThickness="0,0,0,2"
-                                            BorderBrush="{ThemeResource MeridianGainBrush}"
-                                            Click="OnTimeframeClick" />
-                                    <Button Content="YTD" Tag="YTD" FontSize="10" Padding="8,4" CornerRadius="6"
-                                            Background="Transparent" Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                            BorderThickness="0" Click="OnTimeframeClick" />
-                                    <Button Content="1Y" Tag="1Y" FontSize="10" Padding="8,4" CornerRadius="6"
-                                            Background="Transparent" Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                            BorderThickness="0" Click="OnTimeframeClick" />
+                                    <Button Content="1D" Tag="1D" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
+                                    <Button Content="1W" Tag="1W" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
+                                    <Button Content="1M" Tag="1M" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
+                                    <Button Content="3M" Tag="3M" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
+                                    <Button Content="YTD" Tag="YTD" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
+                                    <Button Content="1Y" Tag="1Y" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
                                 </StackPanel>
                             </Grid>
 
@@ -353,12 +362,13 @@
                                     <CompositeTransform x:Name="ChartSettleTransform" />
                                 </Border.RenderTransform>
                                 <ll:LivelineChart x:Name="LivelineChart"
-                                                  Height="240"
+                                                  Height="{utu:Responsive Narrow=200, Normal=240}"
                                                   ShowGrid="True"
                                                   ShowBadge="True"
                                                   ShowFill="True"
                                                   LerpSpeed="0.04"
                                                   Momentum="True"
+                                                  IsLoading="True"
                                                   PointerMoved="OnChartPointerMoved"
                                                   PointerExited="OnChartPointerExited"
                                                   AutomationProperties.Name="Portfolio performance chart, 3 month view" />
@@ -367,38 +377,41 @@
                         </Grid>
                     </Border>
                     <!-- Market breathing glow -->
-                    <Border x:Name="ChartBreathingGlow" CornerRadius="16" BorderThickness="2"
-                            Opacity="0" IsHitTestVisible="False">
-                        <Border.BorderBrush>
-                            <SolidColorBrush Color="{StaticResource MeridianGain}" />
-                        </Border.BorderBrush>
-                    </Border>
+                    <Border x:Name="ChartBreathingGlow" CornerRadius="{StaticResource MeridianCardCornerRadius}" BorderThickness="2"
+                            BorderBrush="{ThemeResource MeridianGainBrush}"
+                            Opacity="0" IsHitTestVisible="False" />
                     </Grid>
 
-                    <!-- HOLDINGS + ALLOCATION ROW -->
-                    <Grid Grid.Row="1" Margin="0,20,0,0">
+                    <!-- HOLDINGS + ALLOCATION ROW (side by side from tablet width, stacked on phones) -->
+                    <Grid Grid.Row="1" Margin="0,20,0,0" RowSpacing="{utu:Responsive Narrow=20, Normal=0}">
                         <Grid.ColumnDefinitions>
                             <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="20" />
-                            <ColumnDefinition Width="1.2*" />
+                            <ColumnDefinition Width="{utu:Responsive Narrow=0, Normal=20}" />
+                            <ColumnDefinition Width="{utu:Responsive Narrow=0, Normal=1.2*}" />
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
 
                         <!-- ══ HOLDINGS CARD ══ -->
-                        <Border Grid.Column="0" CornerRadius="16" BorderThickness="1"
-                                BorderBrush="{ThemeResource MeridianBorderBrush}"
-                                Background="{ThemeResource MeridianCardBrush}"
-                                Padding="24,22" VerticalAlignment="Stretch">
+                        <Border Grid.Column="0" Grid.ColumnSpan="{utu:Responsive Narrow=3, Normal=1}"
+                                Style="{StaticResource MeridianCard}" VerticalAlignment="Stretch">
                             <StackPanel Spacing="12">
                                 <TextBlock Style="{StaticResource SectionLabel}" Text="HOLDINGS"
-                                                              x:Uid="Dashboard.Label.Holdings" />
-                                <ItemsRepeater ItemsSource="{Binding Holdings}">
+                                           x:Uid="Dashboard.Label.Holdings" />
+                                <mvux:FeedView Source="{Binding Holdings}"
+                                               Tag="No holdings yet. Trades you place show up here.">
+                                    <mvux:FeedView.ValueTemplate>
+                                        <DataTemplate>
+                                <ItemsRepeater ItemsSource="{Binding Data}">
                                     <ItemsRepeater.Layout>
                                         <StackLayout Spacing="6" />
                                     </ItemsRepeater.Layout>
                                     <ItemsRepeater.ItemTemplate>
                                         <DataTemplate x:DataType="models:Holding">
-                                            <Border CornerRadius="12" BorderThickness="1"
-                                                    BorderBrush="{ThemeResource MeridianBorderBrush}"
+                                            <Border CornerRadius="{StaticResource MeridianTileCornerRadius}" BorderThickness="1"
+                                                    BorderBrush="{ThemeResource OutlineVariantBrush}"
                                                     Padding="12,14"
                                                     RenderTransformOrigin="0.5,0.5"
                                                     Tapped="OnHoldingTapped"
@@ -423,41 +436,43 @@
                                                         <StackPanel Grid.Row="0" Grid.Column="0"
                                                                     Orientation="Horizontal" Spacing="0"
                                                                     VerticalAlignment="Center">
-                                                            <!-- Pulsing green dot when selected -->
+                                                            <!-- Pulsing dot when selected -->
                                                             <Border Tag="ActiveDot" Visibility="Collapsed"
                                                                     Width="7" Height="7" CornerRadius="4"
                                                                     Background="{ThemeResource MeridianGainBrush}"
                                                                     VerticalAlignment="Center" Margin="0,0,6,0" />
-                                                            <TextBlock FontFamily="{StaticResource OutfitFont}"
-                                                                       FontSize="14" FontWeight="Bold"
+                                                            <TextBlock Style="{StaticResource MeridianTickerStyle}"
+                                                                       Foreground="{ThemeResource OnSurfaceBrush}"
                                                                        Text="{x:Bind Ticker}" />
-                                                            <TextBlock FontFamily="{StaticResource OutfitFont}"
-                                                                       FontSize="10" VerticalAlignment="Center"
+                                                            <TextBlock Style="{StaticResource MeridianMicroStyle}"
+                                                                       FontWeight="Normal"
+                                                                       VerticalAlignment="Center"
                                                                        Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                                                        Margin="8,0,0,0">
-                                                                <Run Text="{Binding Shares}" />
+                                                                <Run Text="{x:Bind Shares}" />
                                                                 <Run Text=" × $" />
-                                                                <Run Text="{Binding AvgCost}" />
+                                                                <Run Text="{x:Bind AvgCost}" />
                                                             </TextBlock>
                                                         </StackPanel>
 
                                                         <TextBlock Grid.Row="0" Grid.Column="1"
-                                                                   FontFamily="{StaticResource IBMPlexMonoFont}"
-                                                                   FontSize="13" HorizontalAlignment="Right"
+                                                                   Style="{StaticResource MeridianFigureStyle}"
+                                                                   Foreground="{ThemeResource OnSurfaceBrush}"
+                                                                   HorizontalAlignment="Right"
                                                                    Text="{x:Bind MarketValue, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
 
                                                         <!-- Row 1: Gain % -->
                                                         <TextBlock Grid.Row="1" Grid.Column="1"
-                                                                   FontFamily="{StaticResource IBMPlexMonoFont}"
-                                                                   FontSize="11" HorizontalAlignment="Right"
-                                                                   Foreground="{x:Bind IsPositive, Converter={StaticResource GainLossBrush}}"
+                                                                   Style="{StaticResource MeridianFigureCaptionStyle}"
+                                                                   HorizontalAlignment="Right"
+                                                                   helpers:ThemeBrushes.ForegroundKey="{x:Bind IsPositive, Converter={StaticResource GainLossKey}}"
                                                                    Margin="0,2,0,0"
                                                                    Text="{x:Bind GainPct, Converter={StaticResource DecimalFormat}, ConverterParameter='+0.00;-0.00;0.00'}" />
                                                     </Grid>
 
-                                                    <!-- Weight bar: 3px height, green, width proportional to portfolio weight -->
+                                                    <!-- Weight bar: 3px track, green fill -->
                                                     <Border Height="3" CornerRadius="2"
-                                                            Background="{ThemeResource MeridianBorderBrush}"
+                                                            Background="{ThemeResource OutlineVariantBrush}"
                                                             HorizontalAlignment="Stretch">
                                                         <Border Height="3" CornerRadius="2"
                                                                 Background="{ThemeResource MeridianGainBrush}"
@@ -469,33 +484,38 @@
                                         </DataTemplate>
                                     </ItemsRepeater.ItemTemplate>
                                 </ItemsRepeater>
+                                        </DataTemplate>
+                                    </mvux:FeedView.ValueTemplate>
+                                </mvux:FeedView>
                             </StackPanel>
                         </Border>
 
                         <!-- Allocation + Volume Stack -->
-                        <Grid Grid.Column="2">
+                        <Grid Grid.Row="{utu:Responsive Narrow=1, Normal=0}"
+                              Grid.Column="{utu:Responsive Narrow=0, Normal=2}"
+                              Grid.ColumnSpan="{utu:Responsive Narrow=3, Normal=1}">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />
                                 <RowDefinition Height="*" />
                             </Grid.RowDefinitions>
-                            <Border Grid.Row="0" CornerRadius="16" BorderThickness="1"
-                                    BorderBrush="{ThemeResource MeridianBorderBrush}"
-                                    Background="{ThemeResource MeridianCardBrush}"
-                                    Padding="24,22" Margin="0,0,0,20"
+                            <Border Grid.Row="0" Style="{StaticResource MeridianCard}"
+                                    Margin="0,0,0,20"
                                     PointerEntered="OnChartCardPointerEntered"
                                     PointerExited="OnChartCardPointerExited">
                                 <StackPanel Spacing="14">
                                     <TextBlock Style="{StaticResource SectionLabel}"
                                                Text="SECTOR ALLOCATION" />
-                                    <controls:SectorRingControl
-                                        x:Name="SectorRing"
-                                        Sectors="{Binding Sectors}" />
+                                    <mvux:FeedView Source="{Binding Sectors}"
+                                                   Tag="No allocation to show without holdings.">
+                                        <mvux:FeedView.ValueTemplate>
+                                            <DataTemplate>
+                                                <controls:SectorRingControl Sectors="{Binding Data}" />
+                                            </DataTemplate>
+                                        </mvux:FeedView.ValueTemplate>
+                                    </mvux:FeedView>
                                 </StackPanel>
                             </Border>
-                            <Border Grid.Row="1" CornerRadius="16" BorderThickness="1"
-                                    BorderBrush="{ThemeResource MeridianBorderBrush}"
-                                    Background="{ThemeResource MeridianCardBrush}"
-                                    Padding="24,22"
+                            <Border Grid.Row="1" Style="{StaticResource MeridianCard}"
                                     PointerEntered="OnChartCardPointerEntered"
                                     PointerExited="OnChartCardPointerExited">
                                 <Grid>
@@ -505,18 +525,26 @@
                                     </Grid.RowDefinitions>
                                     <TextBlock Grid.Row="0" Style="{StaticResource SectionLabel}"
                                                Text="VOLUME PROFILE" Margin="0,0,0,8" />
-                                    <controls:VolumeChartControl Grid.Row="1"
-                                        x:Name="VolumeChart"
-                                        VolumeData="{Binding Volume}"
-                                        VerticalAlignment="Center" />
+                                    <mvux:FeedView Grid.Row="1" Source="{Binding Volume}"
+                                                   VerticalAlignment="Center"
+                                                   Tag="No trading volume recorded for this session.">
+                                        <mvux:FeedView.ValueTemplate>
+                                            <DataTemplate>
+                                                <controls:VolumeChartControl VolumeData="{Binding Data}" />
+                                            </DataTemplate>
+                                        </mvux:FeedView.ValueTemplate>
+                                    </mvux:FeedView>
                                 </Grid>
                             </Border>
                         </Grid>
                     </Grid>
                 </Grid>
 
-                <!-- ─── RIGHT SIDEBAR ─── -->
-                <Grid Grid.Column="2">
+                <!-- ─── RIGHT SIDEBAR (under the content below desktop width) ─── -->
+                <Grid Grid.Row="{utu:Responsive Narrow=1, Wide=0}"
+                      Grid.Column="{utu:Responsive Narrow=0, Wide=2}"
+                      Grid.ColumnSpan="{utu:Responsive Narrow=3, Wide=1}"
+                      Margin="{utu:Responsive Narrow='0,20,0,0', Wide=0}">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="*" />
@@ -525,39 +553,60 @@
 
                     <!-- Search Bar (focus ring wraps TextBox) -->
                     <Border x:Name="SearchFocusRing" Grid.Row="0"
-                            CornerRadius="12" BorderThickness="1"
-                            BorderBrush="{ThemeResource MeridianBorderBrush}"
-                            Background="{ThemeResource MeridianCardBrush}"
+                            CornerRadius="{StaticResource MeridianTileCornerRadius}" BorderThickness="1"
+                            BorderBrush="{ThemeResource OutlineVariantBrush}"
+                            Background="{ThemeResource SurfaceBrush}"
                             Height="36">
                         <TextBox x:Name="SearchBox" PlaceholderText="Search ticker or name…"
                                  Text="{Binding SearchQuery, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                 FontFamily="{StaticResource OutfitFont}"
-                                 FontSize="12" FontWeight="SemiLight" Padding="12,6"
-                                 Background="Transparent"
-                                 BorderThickness="0"
+                                 Style="{StaticResource MeridianSearchTextBoxStyle}"
                                  GotFocus="OnSearchFocused"
                                  LostFocus="OnSearchUnfocused"
-                                 Style="{x:Null}"
                                  AutomationProperties.Name="Search watchlist"
                                  x:Uid="Dashboard.Input.Search" />
                     </Border>
 
                     <!-- ══ WATCHLIST CARD ══ -->
-                    <Border x:Name="WatchlistCard" Grid.Row="1" CornerRadius="16" BorderThickness="1"
-                            BorderBrush="{ThemeResource MeridianBorderBrush}"
-                            Background="{ThemeResource MeridianCardBrush}"
+                    <Border x:Name="WatchlistCard" Grid.Row="1" Style="{StaticResource MeridianCard}"
+                            Padding="0"
                             Margin="0,20,0,20"
                             PointerEntered="OnChartCardPointerEntered"
                             PointerExited="OnChartCardPointerExited">
                         <StackPanel>
                             <TextBlock Style="{StaticResource SectionLabel}"
                                        Text="WATCHLIST" Margin="22,20,22,12" />
+                            <mvux:FeedView Source="{Binding Watchlist}"
+                                           Tag="The watchlist is empty.">
+                                <mvux:FeedView.NoneTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Spacing="8" Margin="22,48,22,56"
+                                                    HorizontalAlignment="Center" VerticalAlignment="Center">
+                                            <TextBlock Text="{StaticResource MeridianFeedEmptyGlyph}"
+                                                       Style="{StaticResource MeridianGlyphStyle}"
+                                                       HorizontalAlignment="Center" Opacity="0.3"
+                                                       Foreground="{ThemeResource OnSurfaceVariantBrush}"
+                                                       AutomationProperties.AccessibilityView="Raw" />
+                                            <TextBlock Text="No stocks match this search."
+                                                       Style="{StaticResource MeridianCaptionStyle}"
+                                                       HorizontalAlignment="Center"
+                                                       Foreground="{ThemeResource MeridianTextSubtleBrush}" />
+                                            <Button Content="Clear search"
+                                                    Style="{StaticResource MeridianOutlineButtonStyle}"
+                                                    HorizontalAlignment="Center"
+                                                    Command="{utu:AncestorBinding AncestorType=Page, Path=DataContext.ClearSearch}"
+                                                    AutomationProperties.Name="Clear search" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </mvux:FeedView.NoneTemplate>
+                                <mvux:FeedView.ValueTemplate>
+                                    <DataTemplate>
                             <Grid>
-                            <ScrollViewer x:Name="WatchlistScrollViewer" MaxHeight="440"
+                            <ScrollViewer MaxHeight="440"
                                           VerticalScrollBarVisibility="Auto"
                                           ViewChanged="OnWatchlistScrollChanged">
-                            <ItemsRepeater ItemsSource="{Binding Watchlist}"
-                                           Margin="0,0,0,8">
+                            <ItemsRepeater ItemsSource="{Binding Data}"
+                                           Margin="0,0,0,8"
+                                           ElementPrepared="OnWatchlistElementPrepared">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Spacing="0" />
                                 </ItemsRepeater.Layout>
@@ -568,6 +617,7 @@
                                             <Border Padding="14,12,22,12"
                                                     BorderThickness="0,0,0,1"
                                                     BorderBrush="{ThemeResource MeridianRowSeparatorBrush}"
+                                                    Background="Transparent"
                                                     Tapped="OnWatchlistRowTapped"
                                                     PointerEntered="OnRowPointerEntered"
                                                     PointerExited="OnRowPointerExited">
@@ -582,24 +632,30 @@
                                                     <StackPanel Grid.Column="0" Margin="8,0,0,0">
                                                         <StackPanel Orientation="Horizontal" Spacing="6">
                                                             <TextBlock Text="{x:Bind Ticker}"
-                                                                       FontSize="14" FontWeight="Bold"
-                                                                       FontFamily="{StaticResource OutfitFont}" />
-                                                            <TextBlock Tag="BrailleActivity" Text="⣤⣶⣷⣿⣶⣤" FontSize="9"
-                                                                       Foreground="{x:Bind Pct, Converter={StaticResource GainLossBrush}}"
+                                                                       Style="{StaticResource MeridianTickerStyle}"
+                                                                       Foreground="{ThemeResource OnSurfaceBrush}" />
+                                                            <TextBlock Tag="BrailleActivity" Text="⣤⣶⣷⣿⣶⣤"
+                                                                       Style="{StaticResource MeridianGlyphSmallStyle}"
+                                                                       helpers:ThemeBrushes.ForegroundKey="{x:Bind Pct, Converter={StaticResource GainLossKey}}"
                                                                        Opacity="0.5"
                                                                        Width="36"
                                                                        TextAlignment="Center"
-                                                                       VerticalAlignment="Center" />
-                                                            <TextBlock Tag="Chevron" Text="▾" FontSize="8"
+                                                                       VerticalAlignment="Center"
+                                                                       AutomationProperties.AccessibilityView="Raw" />
+                                                            <TextBlock Tag="Chevron" Text="▾"
+                                                                       Style="{StaticResource MeridianGlyphSmallStyle}"
                                                                        Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                                                        VerticalAlignment="Center"
-                                                                       RenderTransformOrigin="0.5,0.5">
+                                                                       RenderTransformOrigin="0.5,0.5"
+                                                                       AutomationProperties.AccessibilityView="Raw">
                                                                 <TextBlock.RenderTransform>
                                                                     <RotateTransform />
                                                                 </TextBlock.RenderTransform>
                                                             </TextBlock>
                                                         </StackPanel>
-                                                        <TextBlock Text="{x:Bind Name}" FontSize="11"
+                                                        <TextBlock Text="{x:Bind Name}"
+                                                                   Style="{StaticResource MeridianCaptionStyle}"
+                                                                   FontWeight="Normal"
                                                                    Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                                                    TextTrimming="CharacterEllipsis"
                                                                    Margin="0,1,0,0" />
@@ -613,12 +669,13 @@
                                                     <!-- Right: Price + Delta -->
                                                     <StackPanel Grid.Column="2" HorizontalAlignment="Right"
                                                                 VerticalAlignment="Center">
-                                                        <TextBlock FontFamily="{StaticResource IBMPlexMonoFont}"
-                                                                   FontSize="13" HorizontalAlignment="Right"
+                                                        <TextBlock Style="{StaticResource MeridianFigureStyle}"
+                                                                   Foreground="{ThemeResource OnSurfaceBrush}"
+                                                                   HorizontalAlignment="Right"
                                                                    Text="{x:Bind Price, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
-                                                        <TextBlock FontFamily="{StaticResource IBMPlexMonoFont}"
-                                                                   FontSize="11" HorizontalAlignment="Right"
-                                                                   Foreground="{x:Bind Pct, Converter={StaticResource GainLossBrush}}"
+                                                        <TextBlock Style="{StaticResource MeridianFigureCaptionStyle}"
+                                                                   HorizontalAlignment="Right"
+                                                                   helpers:ThemeBrushes.ForegroundKey="{x:Bind Pct, Converter={StaticResource GainLossKey}}"
                                                                    Text="{x:Bind Pct, Converter={StaticResource PrefixSuffix}, ConverterParameter='|%'}" />
                                                     </StackPanel>
                                                 </Grid>
@@ -645,40 +702,40 @@
                                                             <RowDefinition Height="Auto" />
                                                         </Grid.RowDefinitions>
                                                         <TextBlock Grid.Row="0" Grid.Column="0" Text="OPEN"
-                                                                   FontSize="9" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
+                                                                   Style="{StaticResource MeridianTinyStyle}" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
                                                         <TextBlock Grid.Row="0" Grid.Column="1" Text="HIGH"
-                                                                   FontSize="9" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
+                                                                   Style="{StaticResource MeridianTinyStyle}" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
                                                         <TextBlock Grid.Row="0" Grid.Column="2" Text="LOW"
-                                                                   FontSize="9" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
+                                                                   Style="{StaticResource MeridianTinyStyle}" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
                                                         <TextBlock Grid.Row="0" Grid.Column="3" Text="VOLUME"
-                                                                   FontSize="9" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
+                                                                   Style="{StaticResource MeridianTinyStyle}" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
                                                         <TextBlock Grid.Row="1" Grid.Column="0"
-                                                                   FontFamily="{StaticResource IBMPlexMonoFont}" FontSize="13"
+                                                                   Style="{StaticResource MeridianFigureStyle}" Foreground="{ThemeResource OnSurfaceBrush}"
                                                                    Text="{x:Bind Open, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
                                                         <TextBlock Grid.Row="1" Grid.Column="1"
-                                                                   FontFamily="{StaticResource IBMPlexMonoFont}" FontSize="13"
+                                                                   Style="{StaticResource MeridianFigureStyle}" Foreground="{ThemeResource OnSurfaceBrush}"
                                                                    Text="{x:Bind High, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
                                                         <TextBlock Grid.Row="1" Grid.Column="2"
-                                                                   FontFamily="{StaticResource IBMPlexMonoFont}" FontSize="13"
+                                                                   Style="{StaticResource MeridianFigureStyle}" Foreground="{ThemeResource OnSurfaceBrush}"
                                                                    Text="{x:Bind Low, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
                                                         <TextBlock Grid.Row="1" Grid.Column="3"
-                                                                   FontFamily="{StaticResource IBMPlexMonoFont}" FontSize="13"
+                                                                   Style="{StaticResource MeridianFigureStyle}" Foreground="{ThemeResource OnSurfaceBrush}"
                                                                    Text="{x:Bind Volume}" />
                                                     </Grid>
 
                                                     <!-- Day Range Bar -->
                                                     <StackPanel Spacing="4">
                                                         <Grid>
-                                                            <TextBlock Text="Day Range" FontSize="9"
+                                                            <TextBlock Text="Day Range" Style="{StaticResource MeridianTinyStyle}"
                                                                        Foreground="{ThemeResource MeridianTextSubtleBrush}" />
                                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="0">
-                                                                <TextBlock FontSize="9" FontFamily="{StaticResource IBMPlexMonoFont}"
+                                                                <TextBlock Style="{StaticResource MeridianFigureTinyStyle}"
                                                                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                                                            Text="{x:Bind Low, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
-                                                                <TextBlock FontSize="9" FontFamily="{StaticResource IBMPlexMonoFont}"
+                                                                <TextBlock Style="{StaticResource MeridianFigureTinyStyle}"
                                                                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                                                            Text=" — " />
-                                                                <TextBlock FontSize="9" FontFamily="{StaticResource IBMPlexMonoFont}"
+                                                                <TextBlock Style="{StaticResource MeridianFigureTinyStyle}"
                                                                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                                                            Text="{x:Bind High, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
                                                             </StackPanel>
@@ -686,9 +743,9 @@
                                                         <Grid Height="6">
                                                             <!-- Track background -->
                                                             <Border CornerRadius="3"
-                                                                    Background="{ThemeResource MeridianBorderBrush}" />
-                                                            <!-- Filled portion + indicator -->
-                                                            <Grid>
+                                                                    Background="{ThemeResource OutlineVariantBrush}" />
+                                                            <!-- Filled portion + indicator (widths set from DayRangeRatio on expand) -->
+                                                            <Grid Tag="DayRange">
                                                                 <Grid.ColumnDefinitions>
                                                                     <ColumnDefinition Width="0.55*" />
                                                                     <ColumnDefinition Width="Auto" />
@@ -699,42 +756,29 @@
                                                                 <!-- Current price indicator dot -->
                                                                 <Border Grid.Column="1" Width="10" Height="10" CornerRadius="5"
                                                                         Margin="-5,0,-5,0"
-                                                                        Background="{ThemeResource MeridianTextPrimaryBrush}" />
+                                                                        Background="{ThemeResource OnSurfaceBrush}" />
                                                             </Grid>
                                                         </Grid>
                                                     </StackPanel>
 
                                                     <!-- Action buttons -->
                                                     <StackPanel Orientation="Horizontal" Spacing="10">
-                                                        <Button FontSize="11" Padding="14,6"
-                                                                CornerRadius="8" BorderThickness="1"
-                                                                BorderBrush="{ThemeResource MeridianBorderBrush}"
-                                                                Foreground="{ThemeResource MeridianTextPrimaryBrush}"
-                                                                Background="Transparent"
+                                                        <Button Style="{StaticResource MeridianOutlineButtonStyle}"
                                                                 Click="OnViewChartFromWatchlist"
                                                                 AutomationProperties.Name="View chart for this stock">
                                                             <StackPanel Orientation="Horizontal" Spacing="6">
                                                                 <FontIcon Glyph="&#xE9D9;" FontSize="12" />
-                                                                <TextBlock Text="View Chart" FontSize="11"
-                                                                           VerticalAlignment="Center" />
+                                                                <TextBlock Text="View Chart" Style="{StaticResource MeridianCaptionStyle}" Foreground="{ThemeResource OnSurfaceBrush}" VerticalAlignment="Center" />
                                                             </StackPanel>
                                                         </Button>
-                                                        <Button Content="Trade" FontSize="11" Padding="14,6"
-                                                                CornerRadius="8" BorderThickness="1"
-                                                                BorderBrush="{ThemeResource MeridianAccentBrush}"
-                                                                Foreground="{ThemeResource MeridianAccentBrush}"
-                                                                Background="{ThemeResource MeridianAccentBgTintBrush}"
+                                                        <Button Content="Trade"
+                                                                Style="{StaticResource MeridianOutlineAccentButtonStyle}"
                                                                 Click="OnWatchlistTradeButtonTapped"
                                                                 AutomationProperties.Name="Trade this stock" />
-                                                        <Button FontSize="11" Padding="14,6"
-                                                                CornerRadius="8" BorderThickness="1"
-                                                                BorderBrush="{ThemeResource MeridianBorderBrush}"
-                                                                Foreground="{ThemeResource MeridianTextPrimaryBrush}"
-                                                                Background="Transparent"
+                                                        <Button Content="Details &#x27F6;"
+                                                                Style="{StaticResource MeridianOutlineButtonStyle}"
                                                                 Click="OnWatchlistDetailsButtonTapped"
-                                                                AutomationProperties.Name="View stock details">
-                                                            <TextBlock Text="Details &#x27F6;" FontSize="11" />
-                                                        </Button>
+                                                                AutomationProperties.Name="View stock details" />
                                                     </StackPanel>
                                                 </StackPanel>
                                             </Border>
@@ -744,44 +788,34 @@
                             </ItemsRepeater>
                             </ScrollViewer>
                             <!-- Scroll anticipation: top fade -->
-                            <Border x:Name="WatchlistTopMask" VerticalAlignment="Top" Height="24"
+                            <Border Tag="TopMask" VerticalAlignment="Top" Height="24"
                                     Opacity="0" IsHitTestVisible="False">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
-                                        <GradientStop Color="{StaticResource MeridianCardColor}" Offset="0" />
-                                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                                        <GradientStop Color="{ThemeResource SurfaceColor}" Offset="0" />
+                                        <GradientStop Color="{ThemeResource MeridianCardTransparentColor}" Offset="1" />
                                     </LinearGradientBrush>
                                 </Border.Background>
                             </Border>
                             <!-- Scroll anticipation: bottom fade -->
-                            <Border x:Name="WatchlistBottomMask" VerticalAlignment="Bottom" Height="24"
+                            <Border Tag="BottomMask" VerticalAlignment="Bottom" Height="24"
                                     Opacity="0" IsHitTestVisible="False">
                                 <Border.Background>
                                     <LinearGradientBrush StartPoint="0,1" EndPoint="0,0">
-                                        <GradientStop Color="{StaticResource MeridianCardColor}" Offset="0" />
-                                        <GradientStop Color="#00FFFFFF" Offset="1" />
+                                        <GradientStop Color="{ThemeResource SurfaceColor}" Offset="0" />
+                                        <GradientStop Color="{ThemeResource MeridianCardTransparentColor}" Offset="1" />
                                     </LinearGradientBrush>
                                 </Border.Background>
                             </Border>
-                            <!-- Empty state gravity -->
-                            <StackPanel x:Name="WatchlistEmptyState" Visibility="Collapsed"
-                                        VerticalAlignment="Center" HorizontalAlignment="Center"
-                                        Margin="0,60,0,60">
-                                <TextBlock Text="⣿⣶⣤⣀⠀⣀⣤⣶⣿" FontSize="14"
-                                           HorizontalAlignment="Center" Opacity="0.15"
-                                           Foreground="{ThemeResource MeridianTextMutedBrush}" />
-                                <TextBlock Text="No results" FontSize="11" Margin="0,8,0,0"
-                                           HorizontalAlignment="Center"
-                                           Foreground="{ThemeResource MeridianTextSubtleBrush}" />
-                            </StackPanel>
                             </Grid>
+                                    </DataTemplate>
+                                </mvux:FeedView.ValueTemplate>
+                            </mvux:FeedView>
                         </StackPanel>
                     </Border>
 
                     <!-- ══ MARKET PULSE (NEWS) CARD ══ -->
-                    <Border Grid.Row="2" CornerRadius="16" BorderThickness="1"
-                            BorderBrush="{ThemeResource MeridianBorderBrush}"
-                            Background="{ThemeResource MeridianCardBrush}"
+                    <Border Grid.Row="2" Style="{StaticResource MeridianCard}"
                             Padding="22,20,22,16"
                             PointerEntered="OnChartCardPointerEntered"
                             PointerExited="OnChartCardPointerExited">
@@ -791,12 +825,17 @@
                                            Text="MARKET PULSE" />
                                 <TextBlock x:Name="BraillePulse"
                                            HorizontalAlignment="Right"
-                                           FontSize="11" Opacity="0.5"
-                                           Foreground="{ThemeResource MeridianAccentBrush}"
+                                           Style="{StaticResource MeridianCaptionStyle}"
+                                           Opacity="0.5"
+                                           Foreground="{ThemeResource SecondaryBrush}"
                                            Text="⣤⣴⣶⣷⣿⣷⣶⣴⣤⠀⠀⠀⠀⠀⠀⠀⠀⠀"
                                            AutomationProperties.AccessibilityView="Raw" />
                             </Grid>
-                            <ItemsRepeater x:Name="NewsRepeater" ItemsSource="{Binding News}">
+                            <mvux:FeedView Source="{Binding News}"
+                                           Tag="No market news yet. Headlines appear as they are published.">
+                                <mvux:FeedView.ValueTemplate>
+                                    <DataTemplate>
+                            <ItemsRepeater ItemsSource="{Binding Data}" Loaded="OnNewsRepeaterLoaded">
                                 <ItemsRepeater.Layout>
                                     <StackLayout Spacing="14" />
                                 </ItemsRepeater.Layout>
@@ -810,24 +849,24 @@
                                             </Grid.ColumnDefinitions>
 
                                             <!-- Tag badge -->
-                                            <Border Grid.Column="0" CornerRadius="6"
-                                                    Padding="8,3" Margin="0,0,12,0"
-                                                    VerticalAlignment="Top"
-                                                    Background="{x:Bind Tag, Converter={StaticResource TagToBrush}}">
+                                            <Border Grid.Column="0" Style="{StaticResource MeridianBadge}"
+                                                    Margin="0,0,12,0"
+                                                    helpers:ThemeBrushes.BackgroundKey="{x:Bind Tag, Converter={StaticResource TagKey}}">
                                                 <TextBlock Text="{x:Bind Tag}"
-                                                           FontSize="9" FontWeight="SemiBold"
+                                                           Style="{StaticResource MeridianTinyStyle}"
+                                                           FontWeight="SemiBold"
+                                                           Foreground="{ThemeResource OnSurfaceBrush}"
                                                            CharacterSpacing="40" />
                                             </Border>
 
                                             <!-- Headline + timestamp -->
                                             <StackPanel Grid.Column="1" Spacing="3">
                                                 <TextBlock Text="{x:Bind Text}"
-                                                           FontSize="12" TextWrapping="Wrap"
-                                                           LineHeight="17" />
-                                                <TextBlock FontFamily="{StaticResource IBMPlexMonoFont}"
-                                                           FontSize="10"
+                                                           Style="{StaticResource MeridianHeadlineStyle}"
+                                                           Foreground="{ThemeResource OnSurfaceBrush}" />
+                                                <TextBlock Style="{StaticResource MeridianFigureMicroStyle}"
                                                            Foreground="{ThemeResource MeridianTextSubtleBrush}">
-                                                    <Run Text="{Binding Time}" />
+                                                    <Run Text="{x:Bind Time}" />
                                                     <Run Text=" ago" />
                                                 </TextBlock>
                                             </StackPanel>
@@ -835,6 +874,9 @@
                                     </DataTemplate>
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
+                                    </DataTemplate>
+                                </mvux:FeedView.ValueTemplate>
+                            </mvux:FeedView>
                         </StackPanel>
                     </Border>
                 </Grid>
@@ -844,17 +886,20 @@
             <Grid Grid.Row="4" Margin="0,24,0,0"
                   Padding="0,16,0,0"
                   BorderThickness="0,1,0,0"
-                  BorderBrush="{ThemeResource MeridianBorderBrush}">
+                  BorderBrush="{ThemeResource OutlineVariantBrush}">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock Grid.Column="0" FontSize="10"
+                <TextBlock Grid.Column="0" Grid.ColumnSpan="{utu:Responsive Narrow=3, Normal=1}"
+                           Style="{StaticResource MeridianMicroStyle}" FontWeight="Normal"
                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
+                           TextWrapping="Wrap"
                            Text="Simulated data for demonstration. Not financial advice." />
-                <Grid Grid.Column="1" Margin="20,0">
+                <Grid Grid.Column="1" Margin="20,0"
+                      Visibility="{utu:Responsive Narrow=Collapsed, Normal=Visible}">
                     <ScrollViewer HorizontalScrollBarVisibility="Hidden"
                                   VerticalScrollBarVisibility="Disabled"
                                   HorizontalScrollMode="Disabled"
@@ -862,8 +907,8 @@
                                   IsTabStop="False">
                         <TextBlock x:Name="FooterTickerText"
                                    AutomationProperties.AccessibilityView="Raw"
-                                   FontFamily="{StaticResource IBMPlexMonoFont}"
-                                   FontSize="9" Opacity="0.35"
+                                   Style="{StaticResource MeridianFigureTinyStyle}"
+                                   Opacity="0.35"
                                    Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                    MaxLines="1" TextTrimming="None">
                             <TextBlock.RenderTransform>
@@ -874,24 +919,24 @@
                     <Border HorizontalAlignment="Left" Width="30" IsHitTestVisible="False">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                <GradientStop Color="{StaticResource MeridianBackground}" Offset="0" />
-                                <GradientStop Color="{StaticResource MeridianBackgroundTransparent}" Offset="1" />
+                                <GradientStop Color="{ThemeResource BackgroundColor}" Offset="0" />
+                                <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="1" />
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
                     <Border HorizontalAlignment="Right" Width="30" IsHitTestVisible="False">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                <GradientStop Color="{StaticResource MeridianBackgroundTransparent}" Offset="0" />
-                                <GradientStop Color="{StaticResource MeridianBackground}" Offset="1" />
+                                <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="0" />
+                                <GradientStop Color="{ThemeResource BackgroundColor}" Offset="1" />
                             </LinearGradientBrush>
                         </Border.Background>
                     </Border>
                 </Grid>
                 <TextBlock Grid.Column="2"
-                           FontFamily="{StaticResource IBMPlexMonoFont}"
-                           FontSize="10"
+                           Style="{StaticResource MeridianFigureMicroStyle}"
                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
+                           Visibility="{utu:Responsive Narrow=Collapsed, Normal=Visible}"
                            Text="Meridian Terminal v4.0" />
             </Grid>
         </Grid>
@@ -903,8 +948,8 @@
             Background="{ThemeResource MeridianBackdropBrush}"
             Tapped="OnDrawerBackdropTapped" />
 
-    <!-- Drawer (right-aligned) -->
+    <!-- Drawer (right-aligned; full width on phones) -->
     <views:TradeDrawer x:Name="TradeDrawerPanel" Visibility="Collapsed"
-                       HorizontalAlignment="Right" VerticalAlignment="Stretch" />
+                       HorizontalAlignment="{utu:Responsive Narrow=Stretch, Normal=Right}" VerticalAlignment="Stretch" />
     </Grid>
 </Page>

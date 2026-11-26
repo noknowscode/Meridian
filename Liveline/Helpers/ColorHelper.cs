@@ -1,3 +1,4 @@
+using Liveline.Models;
 using SkiaSharp;
 
 namespace Liveline.Helpers;
@@ -67,36 +68,32 @@ public static class ColorHelper
         => new(color.Red, color.Green, color.Blue, alpha);
 
     /// <summary>
-    /// Derives chart palette colors from a single base color.
+    /// Derives the chart palette from the theme: the line colours from <see cref="LivelineTheme.Color"/>,
+    /// the surface colours from the explicit theme values or the light/dark defaults.
     /// </summary>
-    public static ChartPalette DerivePalette(string hexColor, bool isDark)
+    public static ChartPalette DerivePalette(LivelineTheme? theme, bool isDark)
     {
-        var baseColor = ParseHex(hexColor);
+        var baseColor = ParseHex(theme?.Color ?? "#4CAF50");
         var (_, _, l) = ToHsl(baseColor);
 
-        var lineColor = baseColor;
-        var fillTop = WithAlpha(baseColor, 80);
-        var fillBottom = WithAlpha(baseColor, 0);
+        SKColor Pick(string? hex, SKColor fallback) => string.IsNullOrEmpty(hex) ? fallback : ParseHex(hex);
 
-        SKColor background, textDim;
-        if (isDark)
-        {
-            background = new SKColor(17, 17, 17);
-            textDim = new SKColor(255, 255, 255, 100);
-        }
-        else
-        {
-            background = new SKColor(255, 255, 255);
-            textDim = new SKColor(0, 0, 0, 100);
-        }
-
-        var badgeBg = baseColor;
-        var badgeText = l > 0.55f ? new SKColor(0, 0, 0, 230) : new SKColor(255, 255, 255, 240);
+        var text = Pick(theme?.Text, isDark ? new SKColor(242, 237, 227) : new SKColor(26, 26, 46));
+        var textDim = Pick(theme?.TextDim, isDark ? new SKColor(255, 255, 255, 100) : new SKColor(0, 0, 0, 100));
+        var surface = Pick(theme?.Surface, isDark ? new SKColor(28, 38, 33) : new SKColor(255, 255, 255));
+        var outline = Pick(theme?.Outline, isDark ? new SKColor(255, 255, 255, 40) : new SKColor(0, 0, 0, 35));
 
         return new ChartPalette(
-            lineColor, fillTop, fillBottom,
-            background, textDim,
-            badgeBg, badgeText);
+            LineColor: baseColor,
+            FillTop: WithAlpha(baseColor, 80),
+            FillBottom: WithAlpha(baseColor, 0),
+            Background: Pick(theme?.Background, SKColors.Transparent),
+            Text: text,
+            TextDim: textDim,
+            Surface: WithAlpha(surface, 240),
+            Outline: outline,
+            BadgeBg: baseColor,
+            BadgeText: l > 0.55f ? new SKColor(0, 0, 0, 230) : new SKColor(255, 255, 255, 240));
     }
 }
 
@@ -105,6 +102,9 @@ public record ChartPalette(
     SKColor FillTop,
     SKColor FillBottom,
     SKColor Background,
+    SKColor Text,
     SKColor TextDim,
+    SKColor Surface,
+    SKColor Outline,
     SKColor BadgeBg,
     SKColor BadgeText);

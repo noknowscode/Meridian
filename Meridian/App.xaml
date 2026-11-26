@@ -1,9 +1,10 @@
 <Application x:Class="Meridian.App"
        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+       xmlns:utu="using:Uno.Toolkit.UI"
        xmlns:utum="using:Uno.Toolkit.UI.Material"
-       xmlns:controls="using:Meridian.Controls"
-       RequestedTheme="Light">
+       xmlns:ut="using:Uno.Themes"
+       xmlns:controls="using:Meridian.Controls">
 
   <Application.Resources>
     <ResourceDictionary>
@@ -11,15 +12,14 @@
         <!-- Load WinUI resources -->
         <XamlControlsResources xmlns="using:Microsoft.UI.Xaml.Controls" />
 
-        <!-- Meridian theme resources (loaded before MaterialToolkitTheme so brushes are available) -->
+        <!-- Font families (also used by the Material font override below) -->
         <ResourceDictionary Source="ms-appx:///Themes/FontResources.xaml" />
-        <ResourceDictionary Source="ms-appx:///Themes/TextBlockStyles.xaml" />
-        <ResourceDictionary Source="ms-appx:///Themes/CardStyles.xaml" />
-        <ResourceDictionary Source="ms-appx:///Themes/ButtonStyles.xaml" />
 
-        <!-- Material theme with Meridian color overrides and Outfit as default font -->
-        <utum:MaterialToolkitTheme
-          ColorOverrideSource="ms-appx:///Themes/ColorPaletteOverride.xaml">
+        <!-- Material theme: Meridian palette (Light + Dark) and Outfit as the default face -->
+        <utum:MaterialToolkitTheme>
+          <utum:MaterialToolkitTheme.Colors>
+            <ut:ThemeColors OverrideSource="ms-appx:///Themes/ColorPaletteOverride.xaml" />
+          </utum:MaterialToolkitTheme.Colors>
           <utum:MaterialToolkitTheme.FontOverrideDictionary>
             <ResourceDictionary>
               <FontFamily x:Key="MaterialLightFontFamily">ms-appx:///Assets/Fonts/Outfit/static/Outfit-Regular.ttf#Outfit</FontFamily>
@@ -28,7 +28,21 @@
             </ResourceDictionary>
           </utum:MaterialToolkitTheme.FontOverrideDictionary>
         </utum:MaterialToolkitTheme>
+
+        <!-- Meridian design system (after Material so styles can derive from the type ramp) -->
+        <ResourceDictionary Source="ms-appx:///Themes/MeridianColors.xaml" />
+        <ResourceDictionary Source="ms-appx:///Themes/Tokens.xaml" />
+        <ResourceDictionary Source="ms-appx:///Themes/Typography.xaml" />
+        <ResourceDictionary Source="ms-appx:///Themes/CardStyles.xaml" />
+        <ResourceDictionary Source="ms-appx:///Themes/ButtonStyles.xaml" />
+        <ResourceDictionary Source="ms-appx:///Themes/InputStyles.xaml" />
+        <ResourceDictionary Source="ms-appx:///Themes/FeedStates.xaml" />
       </ResourceDictionary.MergedDictionaries>
+
+      <!-- Toolkit breakpoints: Narrow = phone, Normal = tablet / small window, Wide = desktop -->
+      <utu:ResponsiveLayout x:Key="DefaultResponsiveLayout"
+                            Narrowest="0" Narrow="360" Normal="720" Wide="1100" Widest="1440" />
+
       <!-- BrailleRevealControl default template -->
       <Style TargetType="controls:BrailleRevealControl">
         <Setter Property="IsTabStop" Value="False" />
@@ -36,11 +50,9 @@
           <Setter.Value>
             <ControlTemplate TargetType="controls:BrailleRevealControl">
               <TextBlock x:Name="RevealText"
-                         FontFamily="{TemplateBinding FontFamily}"
-                         FontSize="{TemplateBinding FontSize}"
-                         FontWeight="{TemplateBinding FontWeight}"
-                         Foreground="{TemplateBinding Foreground}"
-                         CharacterSpacing="{TemplateBinding CharacterSpacing}" />
+                         Style="{StaticResource MeridianMicroStyle}"
+                         CharacterSpacing="120"
+                         Foreground="{TemplateBinding Foreground}" />
             </ControlTemplate>
           </Setter.Value>
         </Setter>

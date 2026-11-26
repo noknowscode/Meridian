@@ -18,7 +18,8 @@ public static class MomentumRenderer
         double[] yValues,
         double minY, double maxY,
         MomentumDirection direction,
-        ChartPalette palette)
+        ChartPalette palette,
+        RenderResources res)
     {
         if (yValues.Length < 2) return;
 
@@ -33,31 +34,17 @@ public static class MomentumRenderer
         dotY = Math.Clamp(dotY, top, bottom);
 
         // Outer glow ring
-        using var glowPaint = new SKPaint
-        {
-            Color = ColorHelper.WithAlpha(palette.LineColor, 50),
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill
-        };
-        canvas.DrawCircle(dotX, dotY, DotRadius + 4f, glowPaint);
+        var paint = res.Fill;
+        paint.Color = ColorHelper.WithAlpha(palette.LineColor, 50);
+        canvas.DrawCircle(dotX, dotY, DotRadius + 4f, paint);
 
         // Solid dot
-        using var dotPaint = new SKPaint
-        {
-            Color = palette.LineColor,
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill
-        };
-        canvas.DrawCircle(dotX, dotY, DotRadius, dotPaint);
+        paint.Color = palette.LineColor;
+        canvas.DrawCircle(dotX, dotY, DotRadius, paint);
 
-        // White center highlight
-        using var highlightPaint = new SKPaint
-        {
-            Color = new SKColor(255, 255, 255, 120),
-            IsAntialias = true,
-            Style = SKPaintStyle.Fill
-        };
-        canvas.DrawCircle(dotX - 1.5f, dotY - 1.5f, 2f, highlightPaint);
+        // Specular highlight
+        paint.Color = new SKColor(255, 255, 255, 120);
+        canvas.DrawCircle(dotX - 1.5f, dotY - 1.5f, 2f, paint);
 
     }
 }

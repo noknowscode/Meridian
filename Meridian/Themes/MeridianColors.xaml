@@ -1,0 +1,101 @@
+<ResourceDictionary xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+                    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation">
+  <!--
+    Meridian semantic colours that have no Material role: market status (gain/loss), tints,
+    hover and decorative washes, chart series. Surfaces, text and outlines use the palette roles
+    from ColorPaletteOverride.xaml (BackgroundBrush, SurfaceBrush, OnSurfaceBrush,
+    OnSurfaceVariantBrush, OutlineVariantBrush, SecondaryBrush). Always reference with ThemeResource.
+    Skia controls resolve the *Color keys through Helpers/ThemeColors.
+  -->
+  <ResourceDictionary.ThemeDictionaries>
+    <ResourceDictionary x:Key="Light">
+      <Color x:Key="MeridianGainColor">#2D6A4F</Color>
+      <Color x:Key="MeridianLossColor">#B5342B</Color>
+      <Color x:Key="MeridianAccentColor">#C9A96E</Color>
+      <Color x:Key="MeridianAccentTextColor">#8A6A2E</Color>
+      <Color x:Key="MeridianTextSubtleColor">#75706A</Color>
+      <Color x:Key="MeridianCardHoverColor">#FDFCFA</Color>
+      <Color x:Key="MeridianExpandedBgColor">#F8F6F2</Color>
+      <Color x:Key="MeridianSurfaceHoverColor">#FAF8F5</Color>
+      <Color x:Key="MeridianGainBgTintColor">#142D6A4F</Color>
+      <Color x:Key="MeridianLossBgTintColor">#14B5342B</Color>
+      <Color x:Key="MeridianAccentBgTintColor">#14C9A96E</Color>
+      <Color x:Key="MeridianBackdropColor">#40000000</Color>
+      <Color x:Key="MeridianRowSeparatorColor">#0A000000</Color>
+      <Color x:Key="MeridianBackgroundTransparentColor">#00F6F4F0</Color>
+      <Color x:Key="MeridianCardTransparentColor">#00FFFFFF</Color>
+      <Color x:Key="MeridianOrbGreenColor">#0A2D6A4F</Color>
+      <Color x:Key="MeridianOrbGoldColor">#08C9A96E</Color>
+      <Color x:Key="MeridianOrbTealColor">#062D6A4F</Color>
+      <Color x:Key="MeridianChartSeries1Color">#2D6A4F</Color>
+      <Color x:Key="MeridianChartSeries2Color">#C9A96E</Color>
+      <Color x:Key="MeridianChartSeries3Color">#8A8A8A</Color>
+      <Color x:Key="MeridianChartSeries4Color">#B5342B</Color>
+      <Color x:Key="MeridianChartSeries5Color">#C4C0B8</Color>
+      <Color x:Key="MeridianChartMutedColor">#E0DCD5</Color>
+      <Color x:Key="MeridianChartGridColor">#14000000</Color>
+      <Color x:Key="MeridianChartLabelColor">#75706A</Color>
+      <Color x:Key="MeridianTooltipBackgroundColor">#1A1A2E</Color>
+      <Color x:Key="MeridianTooltipForegroundColor">#FFFFFF</Color>
+
+      <SolidColorBrush x:Key="MeridianGainBrush" Color="{StaticResource MeridianGainColor}" />
+      <SolidColorBrush x:Key="MeridianLossBrush" Color="{StaticResource MeridianLossColor}" />
+      <SolidColorBrush x:Key="MeridianAccentTextBrush" Color="{StaticResource MeridianAccentTextColor}" />
+      <SolidColorBrush x:Key="MeridianTextSubtleBrush" Color="{StaticResource MeridianTextSubtleColor}" />
+      <SolidColorBrush x:Key="MeridianCardHoverBrush" Color="{StaticResource MeridianCardHoverColor}" />
+      <SolidColorBrush x:Key="MeridianExpandedBgBrush" Color="{StaticResource MeridianExpandedBgColor}" />
+      <SolidColorBrush x:Key="MeridianSurfaceHoverBrush" Color="{StaticResource MeridianSurfaceHoverColor}" />
+      <SolidColorBrush x:Key="MeridianGainBgTintBrush" Color="{StaticResource MeridianGainBgTintColor}" />
+      <SolidColorBrush x:Key="MeridianLossBgTintBrush" Color="{StaticResource MeridianLossBgTintColor}" />
+      <SolidColorBrush x:Key="MeridianAccentBgTintBrush" Color="{StaticResource MeridianAccentBgTintColor}" />
+      <SolidColorBrush x:Key="MeridianBackdropBrush" Color="{StaticResource MeridianBackdropColor}" />
+      <SolidColorBrush x:Key="MeridianRowSeparatorBrush" Color="{StaticResource MeridianRowSeparatorColor}" />
+      <SolidColorBrush x:Key="MeridianChartMutedBrush" Color="{StaticResource MeridianChartMutedColor}" />
+    </ResourceDictionary>
+
+    <ResourceDictionary x:Key="Dark">
+      <Color x:Key="MeridianGainColor">#7FC8A0</Color>
+      <Color x:Key="MeridianLossColor">#EE8A7E</Color>
+      <Color x:Key="MeridianAccentColor">#C9A96E</Color>
+      <Color x:Key="MeridianAccentTextColor">#D9BC85</Color>
+      <Color x:Key="MeridianTextSubtleColor">#8C887D</Color>
+      <Color x:Key="MeridianCardHoverColor">#18221D</Color>
+      <Color x:Key="MeridianExpandedBgColor">#111915</Color>
+      <Color x:Key="MeridianSurfaceHoverColor">#19231E</Color>
+      <Color x:Key="MeridianGainBgTintColor">#267FC8A0</Color>
+      <Color x:Key="MeridianLossBgTintColor">#26EE8A7E</Color>
+      <Color x:Key="MeridianAccentBgTintColor">#1FC9A96E</Color>
+      <Color x:Key="MeridianBackdropColor">#99000000</Color>
+      <Color x:Key="MeridianRowSeparatorColor">#14FFFFFF</Color>
+      <Color x:Key="MeridianBackgroundTransparentColor">#000D1310</Color>
+      <Color x:Key="MeridianCardTransparentColor">#00141C18</Color>
+      <Color x:Key="MeridianOrbGreenColor">#1A2D6A4F</Color>
+      <Color x:Key="MeridianOrbGoldColor">#10C9A96E</Color>
+      <Color x:Key="MeridianOrbTealColor">#122D6A4F</Color>
+      <Color x:Key="MeridianChartSeries1Color">#7FC8A0</Color>
+      <Color x:Key="MeridianChartSeries2Color">#C9A96E</Color>
+      <Color x:Key="MeridianChartSeries3Color">#A9A498</Color>
+      <Color x:Key="MeridianChartSeries4Color">#EE8A7E</Color>
+      <Color x:Key="MeridianChartSeries5Color">#5E6A62</Color>
+      <Color x:Key="MeridianChartMutedColor">#2E3A33</Color>
+      <Color x:Key="MeridianChartGridColor">#1FFFFFFF</Color>
+      <Color x:Key="MeridianChartLabelColor">#8C887D</Color>
+      <Color x:Key="MeridianTooltipBackgroundColor">#F2EDE3</Color>
+      <Color x:Key="MeridianTooltipForegroundColor">#1A1A2E</Color>
+
+      <SolidColorBrush x:Key="MeridianGainBrush" Color="{StaticResource MeridianGainColor}" />
+      <SolidColorBrush x:Key="MeridianLossBrush" Color="{StaticResource MeridianLossColor}" />
+      <SolidColorBrush x:Key="MeridianAccentTextBrush" Color="{StaticResource MeridianAccentTextColor}" />
+      <SolidColorBrush x:Key="MeridianTextSubtleBrush" Color="{StaticResource MeridianTextSubtleColor}" />
+      <SolidColorBrush x:Key="MeridianCardHoverBrush" Color="{StaticResource MeridianCardHoverColor}" />
+      <SolidColorBrush x:Key="MeridianExpandedBgBrush" Color="{StaticResource MeridianExpandedBgColor}" />
+      <SolidColorBrush x:Key="MeridianSurfaceHoverBrush" Color="{StaticResource MeridianSurfaceHoverColor}" />
+      <SolidColorBrush x:Key="MeridianGainBgTintBrush" Color="{StaticResource MeridianGainBgTintColor}" />
+      <SolidColorBrush x:Key="MeridianLossBgTintBrush" Color="{StaticResource MeridianLossBgTintColor}" />
+      <SolidColorBrush x:Key="MeridianAccentBgTintBrush" Color="{StaticResource MeridianAccentBgTintColor}" />
+      <SolidColorBrush x:Key="MeridianBackdropBrush" Color="{StaticResource MeridianBackdropColor}" />
+      <SolidColorBrush x:Key="MeridianRowSeparatorBrush" Color="{StaticResource MeridianRowSeparatorColor}" />
+      <SolidColorBrush x:Key="MeridianChartMutedBrush" Color="{StaticResource MeridianChartMutedColor}" />
+    </ResourceDictionary>
+  </ResourceDictionary.ThemeDictionaries>
+</ResourceDictionary>

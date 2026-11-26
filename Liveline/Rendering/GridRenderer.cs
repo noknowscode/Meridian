@@ -22,7 +22,8 @@ public static class GridRenderer
         float width, float height,
         double minY, double maxY,
         DateTimeOffset[] times,
-        ChartPalette palette)
+        ChartPalette palette,
+        RenderResources res)
     {
         var (left, right, top, bottom) = GetChartArea(width, height);
         float chartHeight = bottom - top;
@@ -30,13 +31,9 @@ public static class GridRenderer
 
         if (chartHeight <= 0 || chartWidth <= 0) return;
 
-        using var textFont = new SKFont(SKTypeface.FromFamilyName("Segoe UI", SKFontStyle.Normal), 11f);
-
-        using var textPaint = new SKPaint
-        {
-            Color = palette.TextDim,
-            IsAntialias = true
-        };
+        var textFont = res.AxisFont;
+        var textPaint = res.Text;
+        textPaint.Color = palette.TextDim;
 
         double range = maxY - minY;
         if (range <= 0) range = 1;
@@ -83,7 +80,8 @@ public static class GridRenderer
         SKCanvas canvas,
         float width, float height,
         double dotValue, double minY, double maxY,
-        ChartPalette palette)
+        ChartPalette palette,
+        RenderResources res)
     {
         var (left, right, top, bottom) = GetChartArea(width, height);
         float chartHeight = bottom - top;
@@ -93,14 +91,9 @@ public static class GridRenderer
         float y = (float)(bottom - (dotValue - minY) / range * chartHeight);
         y = Math.Clamp(y, top, bottom);
 
-        using var paint = new SKPaint
-        {
-            Color = ColorHelper.WithAlpha(palette.LineColor, 90),
-            StrokeWidth = 1f,
-            IsAntialias = true,
-            Style = SKPaintStyle.Stroke,
-            PathEffect = SKPathEffect.CreateDash(new[] { 4f, 4f }, 0)
-        };
+        var paint = res.Dashed;
+        paint.Color = ColorHelper.WithAlpha(palette.LineColor, 90);
+        paint.PathEffect = res.Dash4;
 
         canvas.DrawLine(left, y, right, y, paint);
     }
