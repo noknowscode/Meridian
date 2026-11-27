@@ -58,6 +58,39 @@
     </StackPanel>
   </DataTemplate>
 
+  <!--
+    Inline variants for one-line surfaces (page headers, price hero, ticker tape) that must keep
+    their height: a hairline placeholder, the Tag message, a compact Retry link.
+  -->
+  <DataTemplate x:Key="MeridianFeedInlineProgressTemplate">
+    <Border Height="16" Width="160" CornerRadius="4" HorizontalAlignment="Left" VerticalAlignment="Center"
+            Background="{ThemeResource SurfaceVariantBrush}"
+            AutomationProperties.Name="Loading" />
+  </DataTemplate>
+  <DataTemplate x:Key="MeridianFeedInlineEmptyTemplate">
+    <TextBlock Text="{utu:AncestorBinding AncestorType=mvux:FeedView, Path=Tag}"
+               Style="{StaticResource MeridianCaptionStyle}"
+               Foreground="{ThemeResource MeridianTextSubtleBrush}"
+               VerticalAlignment="Center" />
+  </DataTemplate>
+  <DataTemplate x:Key="MeridianFeedInlineErrorTemplate">
+    <StackPanel Orientation="Horizontal" Spacing="12" VerticalAlignment="Center">
+      <TextBlock Text="Unavailable right now."
+                 Style="{StaticResource MeridianCaptionStyle}"
+                 Foreground="{ThemeResource MeridianLossBrush}"
+                 VerticalAlignment="Center" />
+      <Button Content="Retry"
+              Style="{StaticResource MeridianLinkButtonStyle}"
+              VerticalAlignment="Center"
+              Command="{utu:AncestorBinding AncestorType=mvux:FeedView, Path=Refresh}"
+              AutomationProperties.Name="Retry loading" />
+    </StackPanel>
+  </DataTemplate>
+  <!-- For decorative duplicates of a surface whose state is shown elsewhere (footer ticker) -->
+  <DataTemplate x:Key="MeridianFeedSilentTemplate">
+    <Grid />
+  </DataTemplate>
+
   <!-- Implicit: every FeedView in the app gets the three state templates; a page overrides one when needed -->
   <Style TargetType="mvux:FeedView">
     <Setter Property="ProgressTemplate" Value="{StaticResource MeridianFeedProgressTemplate}" />

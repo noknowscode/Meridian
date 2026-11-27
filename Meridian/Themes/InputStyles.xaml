@@ -10,24 +10,30 @@
       <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
       <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
       <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
       <SolidColorBrush x:Key="TextControlForeground" Color="#1A1A2E" />
       <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#1A1A2E" />
       <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#1A1A2E" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#75706A" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#75706A" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#75706A" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#6D6862" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#6D6862" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#6D6862" />
       <SolidColorBrush x:Key="TextControlButtonForeground" Color="#5F5C57" />
     </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="TextControlBackground" Color="Transparent" />
       <SolidColorBrush x:Key="TextControlBackgroundPointerOver" Color="Transparent" />
       <SolidColorBrush x:Key="TextControlBackgroundFocused" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrush" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrushPointerOver" Color="Transparent" />
+      <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="Transparent" />
       <SolidColorBrush x:Key="TextControlForeground" Color="#F2EDE3" />
       <SolidColorBrush x:Key="TextControlForegroundPointerOver" Color="#F2EDE3" />
       <SolidColorBrush x:Key="TextControlForegroundFocused" Color="#F2EDE3" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#8C887D" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#8C887D" />
-      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#8C887D" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForeground" Color="#949085" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundPointerOver" Color="#949085" />
+      <SolidColorBrush x:Key="TextControlPlaceholderForegroundFocused" Color="#949085" />
       <SolidColorBrush x:Key="TextControlButtonForeground" Color="#A9A498" />
     </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>

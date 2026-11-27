@@ -32,7 +32,8 @@
       "Micro-interactions on one timer: a braille ticker tape, springs, staggered reveals and a trade drawer",
       "A custom editorial look over Material in Light and Dark: the brand in the palette roles, Instrument Serif, IBM Plex Mono and Outfit on the Material type ramp",
       "Every async card in a FeedView with shared loading, empty and error templates, and Hot Design previews for each state",
-      "Responsive from 360 to 1920 wide with Toolkit breakpoints"
+      "Responsive from 360 to 1920 wide with Toolkit breakpoints",
+      "Every control does something real: trades update the mock portfolio, the watchlist toggle edits the watchlist, news and filings open the browser"
     ],
     "tags": [
       "mvux",

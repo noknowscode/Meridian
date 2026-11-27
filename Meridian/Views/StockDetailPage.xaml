@@ -13,29 +13,6 @@
 
     <Page.Resources>
         <converters:TagKeyConverter x:Key="TagKey" />
-        <!-- Header and hero rows keep their height while loading: a hairline placeholder, no ring -->
-        <DataTemplate x:Key="InlineProgressTemplate">
-            <Border Height="24" Width="160" CornerRadius="4" HorizontalAlignment="Left"
-                    Background="{ThemeResource SurfaceVariantBrush}"
-                    AutomationProperties.Name="Loading" />
-        </DataTemplate>
-        <DataTemplate x:Key="InlineEmptyTemplate">
-            <TextBlock Text="{utu:AncestorBinding AncestorType=mvux:FeedView, Path=Tag}"
-                       Style="{StaticResource MeridianCaptionStyle}"
-                       Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                       VerticalAlignment="Center" />
-        </DataTemplate>
-        <DataTemplate x:Key="InlineErrorTemplate">
-            <StackPanel Orientation="Horizontal" Spacing="12">
-                <TextBlock Text="Quote unavailable."
-                           Style="{StaticResource MeridianCaptionStyle}"
-                           Foreground="{ThemeResource MeridianLossBrush}"
-                           VerticalAlignment="Center" />
-                <Button Content="Retry"
-                        Style="{StaticResource MeridianOutlineButtonStyle}"
-                        Command="{utu:AncestorBinding AncestorType=mvux:FeedView, Path=Refresh}" />
-            </StackPanel>
-        </DataTemplate>
     </Page.Resources>
 
     <Grid>
@@ -76,8 +53,7 @@
                         PointerEntered="OnBackButtonPointerEntered"
                         PointerExited="OnBackButtonPointerExited"
                         VerticalAlignment="Center"
-                        AutomationProperties.Name="Back to Dashboard"
-                        x:Uid="StockDetail.Button.Back">
+                        AutomationProperties.Name="Back to Dashboard">
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <FontIcon x:Name="BackArrowIcon" Glyph="&#xE72B;" FontSize="14"
                                   Foreground="{ThemeResource OnSurfaceVariantBrush}">
@@ -105,9 +81,9 @@
                 <mvux:FeedView Grid.Column="2" Source="{Binding Hero}"
                                VerticalAlignment="Center"
                                Tag="No quote for this symbol."
-                               NoneTemplate="{StaticResource InlineEmptyTemplate}"
-                               ProgressTemplate="{StaticResource InlineProgressTemplate}"
-                               ErrorTemplate="{StaticResource InlineErrorTemplate}">
+                               NoneTemplate="{StaticResource MeridianFeedInlineEmptyTemplate}"
+                               ProgressTemplate="{StaticResource MeridianFeedInlineProgressTemplate}"
+                               ErrorTemplate="{StaticResource MeridianFeedInlineErrorTemplate}">
                     <mvux:FeedView.ValueTemplate>
                         <DataTemplate>
                             <StackPanel Orientation="Horizontal" Spacing="0" VerticalAlignment="Center">
@@ -144,22 +120,24 @@
                         Margin="{utu:Responsive Narrow=0, Normal='0,0,10,0'}"
                         Padding="{utu:Responsive Narrow='12,8', Normal='20,8'}"
                         VerticalAlignment="Center"
-                        AutomationProperties.Name="Open trade drawer"
-                        x:Uid="StockDetail.Button.Trade" />
+                        AutomationProperties.Name="Open trade drawer" />
 
-                <!-- Watchlist toggle -->
+                <!-- Watchlist toggle: ToggleWatchlist edits the watchlist, Watching reflects it -->
                 <Button x:Name="WatchlistButton" Grid.Column="4"
                         Style="{StaticResource MeridianGhostButtonStyle}"
                         Padding="{utu:Responsive Narrow='10,8', Normal='16,8'}"
+                        Command="{Binding ToggleWatchlist}"
                         Click="OnWatchlistToggleClick"
+                        helpers:ThemeBrushes.BorderBrushKey="{Binding Watching.BorderKey}"
+                        helpers:ThemeBrushes.ForegroundKey="{Binding Watching.ForegroundKey}"
+                        helpers:ThemeBrushes.BackgroundKey="{Binding Watching.BackgroundKey}"
                         VerticalAlignment="Center"
-                        AutomationProperties.Name="Toggle watchlist"
-                        x:Uid="StockDetail.Button.Watchlist">
+                        AutomationProperties.Name="{Binding Watching.AutomationName}">
                     <StackPanel Orientation="Horizontal" Spacing="4">
-                        <TextBlock x:Name="WatchlistIcon" Text="&#x2606;"
+                        <TextBlock Text="{Binding Watching.Icon, FallbackValue=&#x2606;, TargetNullValue=&#x2606;}"
                                    Style="{StaticResource MeridianGlyphStyle}"
                                    VerticalAlignment="Center" />
-                        <TextBlock x:Name="WatchlistLabel" Text="Watchlist"
+                        <TextBlock Text="{Binding Watching.Label, FallbackValue=Watchlist, TargetNullValue=Watchlist}"
                                    Style="{StaticResource MeridianLabelStyle}"
                                    Visibility="{utu:Responsive Narrow=Collapsed, Normal=Visible}" />
                     </StackPanel>
@@ -173,9 +151,9 @@
                            Margin="0,0,0,28" Opacity="0"
                            Source="{Binding Hero}"
                            Tag="No quote for this symbol."
-                           NoneTemplate="{StaticResource InlineEmptyTemplate}"
-                           ProgressTemplate="{StaticResource InlineProgressTemplate}"
-                           ErrorTemplate="{StaticResource InlineErrorTemplate}">
+                           NoneTemplate="{StaticResource MeridianFeedInlineEmptyTemplate}"
+                           ProgressTemplate="{StaticResource MeridianFeedInlineProgressTemplate}"
+                           ErrorTemplate="{StaticResource MeridianFeedInlineErrorTemplate}">
                 <mvux:FeedView.ValueTemplate>
                     <DataTemplate>
                         <StackPanel>
@@ -230,8 +208,7 @@
                                            FontWeight="SemiBold"
                                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                            VerticalAlignment="Center"
-                                           Margin="0,6,0,0"
-                                           x:Uid="StockDetail.Label.Today" />
+                                           Margin="0,6,0,0" />
                             </StackPanel>
 
                             <!-- OHLC strip (wraps on narrow windows) -->
@@ -294,8 +271,7 @@
                         <Grid RowSpacing="12">
                             <Grid.RowDefinitions>
                                 <RowDefinition Height="Auto" />  <!-- Timeframe + Type buttons -->
-                                <RowDefinition Height="{utu:Responsive Narrow=240, Normal=320}" />   <!-- Main chart -->
-                                <RowDefinition Height="Auto" />  <!-- Volume sub-chart -->
+                                <RowDefinition Height="Auto" />  <!-- Chart feed: price line + volume -->
                             </Grid.RowDefinitions>
 
                             <!-- Timeframe + Chart Type selectors (type toggle drops under the timeframes on phones) -->
@@ -315,15 +291,15 @@
                                               VerticalScrollMode="Disabled" VerticalScrollBarVisibility="Disabled">
                                     <StackPanel x:Name="TimeframeButtons"
                                                 Orientation="Horizontal" Spacing="2">
-                                        <Button Tag="1D" Content="1D" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
-                                        <Button Tag="1W" Content="1W" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
-                                        <Button Tag="1M" Content="1M" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
-                                        <Button Tag="3M" Content="3M" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
-                                        <Button Tag="6M" Content="6M" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
-                                        <Button Tag="YTD" Content="YTD" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
-                                        <Button Tag="1Y" Content="1Y" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
-                                        <Button Tag="5Y" Content="5Y" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
-                                        <Button Tag="ALL" Content="ALL" Click="OnTimeframeClick" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="1D" Content="1D" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="1D" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="1W" Content="1W" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="1W" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="1M" Content="1M" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="1M" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="3M" Content="3M" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="3M" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="6M" Content="6M" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="6M" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="YTD" Content="YTD" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="YTD" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="1Y" Content="1Y" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="1Y" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="5Y" Content="5Y" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="5Y" Style="{StaticResource MeridianTimeframeButtonStyle}" />
+                                        <Button Tag="ALL" Content="ALL" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="ALL" Style="{StaticResource MeridianTimeframeButtonStyle}" />
                                     </StackPanel>
                                 </ScrollViewer>
 
@@ -341,25 +317,38 @@
                                 </Border>
                             </Grid>
 
-                            <!-- Main chart -->
-                            <ll:LivelineChart x:Name="StockChart" Grid.Row="1"
-                                              ShowGrid="True" ShowBadge="True"
-                                              ShowFill="True" Momentum="True"
-                                              LerpSpeed="0.04" IsLoading="True"
-                                              PointerMoved="OnStockChartPointerMoved"
-                                              PointerExited="OnStockChartPointerExited" />
+                            <!-- Chart feed (StockDetailModel.Timeframe → Chart). RefreshingState None keeps the
+                                 chart up while a new timeframe loads so the line lerps across. -->
+                            <mvux:FeedView Grid.Row="1" Source="{Binding Chart}" RefreshingState="None"
+                                           MinHeight="{utu:Responsive Narrow=240, Normal=320}"
+                                           Tag="No price history for this timeframe.">
+                                <mvux:FeedView.ValueTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Spacing="12">
+                                            <!-- Main chart -->
+                                            <ll:LivelineChart Height="{utu:Responsive Narrow=240, Normal=320}"
+                                                              Data="{Binding Data.LivelineData}"
+                                                              Value="{Binding Data.LastValue}"
+                                                              BaselineY="{Binding Data.BaselineY}"
+                                                              helpers:ChartThemes.IsPositive="{Binding Data.IsPositive}"
+                                                              ShowGrid="True" ShowBadge="True"
+                                                              ShowFill="True" Momentum="True"
+                                                              LerpSpeed="0.04"
+                                                              Loaded="OnStockChartLoaded"
+                                                              PointerMoved="OnStockChartPointerMoved"
+                                                              PointerExited="OnStockChartPointerExited" />
 
-                            <!-- Volume sub-chart -->
-                            <Grid Grid.Row="2" RowSpacing="4">
-                                <Grid.RowDefinitions>
-                                    <RowDefinition Height="Auto" />
-                                    <RowDefinition Height="Auto" />
-                                </Grid.RowDefinitions>
-                                <TextBlock Text="VOLUME" Grid.Row="0"
-                                           Style="{StaticResource MeridianFigureOverlineStyle}" />
-                                <controls:VolumeSubChartControl x:Name="VolumeSubChart" Grid.Row="1"
-                                                                Height="50" Opacity="0.7" />
-                            </Grid>
+                                            <!-- Volume sub-chart -->
+                                            <StackPanel Spacing="4">
+                                                <TextBlock Text="VOLUME"
+                                                           Style="{StaticResource MeridianFigureOverlineStyle}" />
+                                                <controls:VolumeSubChartControl Values="{Binding Data.VolumeValues}"
+                                                                                Height="50" Opacity="0.7" />
+                                            </StackPanel>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </mvux:FeedView.ValueTemplate>
+                            </mvux:FeedView>
                         </Grid>
                     </Border>
 
@@ -370,7 +359,7 @@
                             Style="{StaticResource MeridianCard}" Opacity="0" Margin="0,0,0,20">
                         <StackPanel Spacing="16">
                             <TextBlock Text="YOUR POSITION" Style="{StaticResource SectionLabel}" />
-                            <mvux:FeedView Source="{Binding Position}">
+                            <mvux:FeedView Source="{Binding Position}" RefreshingState="None">
                                 <!-- No position: say so and offer the buy that creates one -->
                                 <mvux:FeedView.NoneTemplate>
                                     <DataTemplate>
@@ -569,10 +558,13 @@
                                         <!-- External links -->
                                         <StackPanel Orientation="Horizontal" Spacing="16" Margin="0,4,0,0">
                                             <Button Style="{StaticResource MeridianLinkButtonStyle}"
-                                                    Click="OnWebsiteLinkClick">
+                                                    Command="{utu:AncestorBinding AncestorType=Page, Path=DataContext.OpenWebsite}"
+                                                    AutomationProperties.Name="Open the company website">
                                                 <TextBlock Style="{StaticResource MeridianLabelStyle}" Foreground="{ThemeResource MeridianAccentTextBrush}"><Run Text="Website"/><Run Text=" &#x2197;" /></TextBlock>
                                             </Button>
-                                            <Button Style="{StaticResource MeridianLinkButtonStyle}">
+                                            <Button Style="{StaticResource MeridianLinkButtonStyle}"
+                                                    Command="{utu:AncestorBinding AncestorType=Page, Path=DataContext.OpenFilings}"
+                                                    AutomationProperties.Name="Open SEC filings">
                                                 <TextBlock Style="{StaticResource MeridianLabelStyle}" Foreground="{ThemeResource MeridianAccentTextBrush}"><Run Text="SEC Filings"/><Run Text=" &#x2197;" /></TextBlock>
                                             </Button>
                                         </StackPanel>
@@ -880,6 +872,11 @@
                                             </ItemsRepeater.Layout>
                                             <ItemsRepeater.ItemTemplate>
                                                 <DataTemplate x:DataType="models:NewsRow">
+                                                    <!-- Opens the article (OpenArticle) -->
+                                                    <Button Style="{StaticResource MeridianRowButtonStyle}"
+                                                            Command="{utu:AncestorBinding AncestorType=Page, Path=DataContext.OpenArticle}"
+                                                            CommandParameter="{x:Bind Item}"
+                                                            AutomationProperties.Name="{x:Bind Item.Text}">
                                                     <Grid ColumnSpacing="12">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition Width="Auto" />
@@ -916,6 +913,7 @@
                                                                        Foreground="{ThemeResource MeridianTextSubtleBrush}" />
                                                         </StackPanel>
                                                     </Grid>
+                                                    </Button>
                                                 </DataTemplate>
                                             </ItemsRepeater.ItemTemplate>
                                         </ItemsRepeater>

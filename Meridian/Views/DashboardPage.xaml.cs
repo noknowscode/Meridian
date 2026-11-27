@@ -1,4 +1,5 @@
-using Liveline.Models;
+using Liveline;
+using Uno.Extensions.Reactive.UI;
 using Meridian.Helpers;
 using Meridian.Presentation;
 using Meridian.Services;
@@ -13,7 +14,11 @@ public sealed partial class DashboardPage : Page
     private readonly DispatcherTimer _animationTimer;
     private readonly FinnhubService? _finnhub;
     private string? _currentChartTicker;
-    private bool _chartIsPositive = true;
+    // Template elements of the chart and ticker-tape FeedViews (they register themselves on Loaded)
+    private LivelineChart? _chart;
+    private Border? _chartSettleWrapper;
+    private TextBlock? _tapeA, _tapeB, _footerTicker;
+    private TranslateTransform? _tapeTranslateA, _tapeTranslateB, _footerTranslate;
     private Border? _gainPill;
     private ItemsRepeater? _newsRepeater;
     private readonly Dictionary<string, IList<double>> _sparklineCache = new();
@@ -93,13 +98,9 @@ public sealed partial class DashboardPage : Page
         _animationTimer.Start();
 
         TradeDrawerPanel.CloseRequested += (_, _) => CloseTradeDrawer();
-
-        // Update clip rect when ticker container sizes
-        TickerTapeContainer.SizeChanged += (_, _) =>
-        {
-            TickerClip.Rect = new Windows.Foundation.Rect(
-                0, 0, TickerTapeContainer.ActualWidth, TickerTapeContainer.ActualHeight);
-        };
+        TradeDrawerPanel.Executor = (order, ct) =>
+            ViewModel?.Model.PlaceOrder(order, ct)
+            ?? ValueTask.FromResult(new TradeResult(false, "Market data is unavailable."));
 
         // Keyboard shortcuts (handledEventsToo catches Escape even from focused TextBoxes)
         AddHandler(KeyDownEvent, new KeyEventHandler(OnPageKeyDown), true);
@@ -128,7 +129,6 @@ public sealed partial class DashboardPage : Page
 
     private void OnActualThemeChanged(FrameworkElement sender, object args)
     {
-        LivelineChart.Theme = ChartThemes.For(LivelineChart, _chartIsPositive);
         UpdateSessionWarmth(force: true);
     }
 
@@ -143,14 +143,13 @@ public sealed partial class DashboardPage : Page
 
     // ── Lifecycle ──────────────────────────────────────────────────────
 
-    private async void OnPageLoaded(object sender, RoutedEventArgs e)
+    private void OnPageLoaded(object sender, RoutedEventArgs e)
     {
         try
         {
             AnimateCardEntrance();
             UpdateSessionWarmth(force: true);
 
-            await LoadChartAsync(null);
             _finnhub?.Start();
         }
         catch (Exception ex)
@@ -319,16 +318,12 @@ public sealed partial class DashboardPage : Page
         };
     }
 
-    private async void OpenTradeDrawer(string ticker)
+    private void OpenTradeDrawer(Stock stock)
     {
         if (_isDrawerAnimating) return;
 
         try
         {
-            var watchlist = await MarketData.GetWatchlistAsync(CancellationToken.None);
-            var stock = watchlist.FirstOrDefault(s => s.Ticker == ticker);
-            if (stock == null) return;
-
             TradeDrawerPanel.SetStock(stock);
             EnsureDrawerStoryboards();
 
@@ -398,7 +393,7 @@ public sealed partial class DashboardPage : Page
             if (Math.Abs(_chartFillCurrent - _chartFillTarget) > 0.001)
             {
                 _chartFillCurrent += (_chartFillTarget - _chartFillCurrent) * 0.08;
-                LivelineChart.FillOpacity = _chartFillCurrent;
+                if (_chart is not null) _chart.FillOpacity = _chartFillCurrent;
             }
         }
 
@@ -426,65 +421,50 @@ public sealed partial class DashboardPage : Page
 
     // ── Ticker Tape ───────────────────────────────────────────────────
 
-    private bool _tickerTapeInitialized;
-    private bool _useLiveData;
     private double _tickerWidth;
     private bool _tickerPositioned;
 
-    private void BuildTickerTapeText()
+    // The marquee's text comes from the Tape feed; the page only scrolls it.
+    private void OnTickerTapeLoaded(object sender, RoutedEventArgs e)
     {
-        var tickers = _useLiveData && _finnhub is not null
-            ? _finnhub.GetLatestQuotes()
-            : (IReadOnlyList<StreamTicker>)MarketData.GetStreamTickers();
+        if (sender is not Grid host) return;
+        var blocks = host.Children.OfType<TextBlock>().ToList();
+        if (blocks.Count < 2) return;
+        (_tapeA, _tapeB) = (blocks[0], blocks[1]);
+        _tapeTranslateA = _tapeA.RenderTransform as TranslateTransform;
+        _tapeTranslateB = _tapeB.RenderTransform as TranslateTransform;
+        _tickerWidth = 0;
+        _tickerPositioned = false;
 
-        // Build ticker text for dual-TextBlock marquee (A + B leapfrog)
-        var segment = new System.Text.StringBuilder();
-        foreach (var t in tickers)
-            segment.Append($"⣤⣴⣶⣷ {t.Ticker}  {t.Price}  {t.Delta}   │   ");
-
-        var tickerText = segment.ToString();
-        TickerTapeTextA.Text = tickerText;
-        TickerTapeTextB.Text = tickerText;
-
-        // Re-measure width after layout (deferred), but don't stop scrolling
-        if (_tickerPositioned)
-        {
-            DispatcherQueue.TryEnqueue(() =>
-            {
-                var w = TickerTapeTextA.ActualWidth;
-                if (w > 50) _tickerWidth = w;
-            });
-        }
-
-        // Also populate footer ticker
-        BuildFooterTickerText(tickers);
+        // ScrollViewer doesn't clip RenderTransform content: clip the marquee to its host
+        void Clip() => host.Clip = new RectangleGeometry { Rect = new Windows.Foundation.Rect(0, 0, host.ActualWidth, host.ActualHeight) };
+        host.SizeChanged += (_, _) => Clip();
+        Clip();
     }
 
-    private void BuildFooterTickerText(IReadOnlyList<StreamTicker> tickers)
+    private void OnFooterTickerLoaded(object sender, RoutedEventArgs e)
     {
-        var sb = new System.Text.StringBuilder();
-        for (int repeat = 0; repeat < 5; repeat++)
-        {
-            foreach (var t in tickers)
-                sb.Append($"⣤⣴⣶⣷ {t.Ticker} {t.Price}  ·  ");
-        }
-        FooterTickerText.Text = sb.ToString();
+        _footerTicker = sender as TextBlock;
+        _footerTranslate = _footerTicker?.RenderTransform as TranslateTransform;
     }
 
-    private void InitTickerTape()
-    {
-        if (_tickerTapeInitialized) return;
-        _tickerTapeInitialized = true;
-        BuildTickerTapeText();
-    }
-
+    // Live Finnhub quotes (optional, outside the market data service) replace the mock tape text
     private void OnLiveQuotesUpdated()
     {
-        // Called from Finnhub when new quotes arrive — update ticker tape on UI thread
         DispatcherQueue.TryEnqueue(() =>
         {
-            _useLiveData = true;
-            BuildTickerTapeText();
+            if (_finnhub is null || _tapeA is null || _tapeB is null) return;
+            var tape = new TickerTape(_finnhub.GetLatestQuotes().ToImmutableList());
+            _tapeA.Text = tape.Text;
+            _tapeB.Text = tape.Text;
+            if (_footerTicker is not null) _footerTicker.Text = tape.FooterText;
+
+            // Re-measure width after layout (deferred), but don't stop scrolling
+            DispatcherQueue.TryEnqueue(() =>
+            {
+                var w = _tapeA.ActualWidth;
+                if (w > 50) _tickerWidth = w;
+            });
         });
     }
 
@@ -500,12 +480,21 @@ public sealed partial class DashboardPage : Page
 
     private void UpdateTickerScroll()
     {
-        InitTickerTape();
+        // Footer ticker scroll with modular reset (prevents float overflow)
+        if (_footerTicker is not null && _footerTranslate is not null)
+        {
+            _footerTranslate.X -= 0.29;
+            var fw = _footerTicker.ActualWidth;
+            if (fw > 50 && _footerTranslate.X < -fw / 5.0)
+                _footerTranslate.X += fw / 5.0;
+        }
+
+        if (_tapeA is null || _tapeTranslateA is null || _tapeTranslateB is null) return;
 
         // Measure once after layout
         if (_tickerWidth <= 0)
         {
-            var w = TickerTapeTextA.ActualWidth;
+            var w = _tapeA.ActualWidth;
             if (w > 50) _tickerWidth = w;
             else return;
         }
@@ -514,25 +503,19 @@ public sealed partial class DashboardPage : Page
         if (!_tickerPositioned)
         {
             _tickerPositioned = true;
-            TickerTranslateA.X = 0;
-            TickerTranslateB.X = _tickerWidth;
+            _tapeTranslateA.X = 0;
+            _tapeTranslateB.X = _tickerWidth;
         }
 
         // Scroll both TextBlocks left
-        TickerTranslateA.X -= 0.95;
-        TickerTranslateB.X -= 0.95;
+        _tapeTranslateA.X -= 0.95;
+        _tapeTranslateB.X -= 0.95;
 
         // Leapfrog: when fully off-screen left, jump behind the other
-        if (TickerTranslateA.X < -_tickerWidth)
-            TickerTranslateA.X = TickerTranslateB.X + _tickerWidth;
-        if (TickerTranslateB.X < -_tickerWidth)
-            TickerTranslateB.X = TickerTranslateA.X + _tickerWidth;
-
-        // Footer ticker scroll with modular reset (prevents float overflow)
-        FooterTickerTranslate.X -= 0.29;
-        var fw = FooterTickerText.ActualWidth;
-        if (fw > 50 && FooterTickerTranslate.X < -fw / 5.0)
-            FooterTickerTranslate.X += fw / 5.0;
+        if (_tapeTranslateA.X < -_tickerWidth)
+            _tapeTranslateA.X = _tapeTranslateB.X + _tickerWidth;
+        if (_tapeTranslateB.X < -_tickerWidth)
+            _tapeTranslateB.X = _tapeTranslateA.X + _tickerWidth;
     }
 
     private int _pulseOffset;
@@ -595,84 +578,25 @@ public sealed partial class DashboardPage : Page
 
     // ── Chart (Liveline) ──────────────────────────────────────────────
 
-    private async Task LoadChartAsync(string? ticker)
+    // Chart data comes from the Chart feed (DashboardModel.ChartTicker + Timeframe); the page keeps the
+    // pointer crosshair, the Weight Whisper fill and the settle overshoot when a new series arrives.
+    private void OnChartLoaded(object sender, RoutedEventArgs e)
     {
-        try
-        {
-            _currentChartTicker = ticker;
-
-            var allPoints = string.IsNullOrEmpty(ticker)
-                ? await MarketData.GetPortfolioHistoryAsync(CancellationToken.None)
-                : await MarketData.GetStockHistoryAsync(ticker, CancellationToken.None);
-
-            var points = FilterByTimeframe(allPoints, _activeTimeframe);
-            if (points.Count == 0)
-            {
-                LivelineChart.Theme = ChartThemes.For(LivelineChart, _chartIsPositive);
-                LivelineChart.IsLoading = false; // Liveline then draws its "No data" message
-                return;
-            }
-
-            // Convert to Liveline data points
-            var livelineData = new List<LivelinePoint>(points.Count);
-            foreach (var p in points)
-            {
-                var dt = DateTime.TryParse(p.Date, out var parsed)
-                    ? new DateTimeOffset(parsed) : DateTimeOffset.Now;
-                livelineData.Add(new LivelinePoint(dt, (double)p.Value));
-            }
-
-            var lastValue = (double)points[^1].Value;
-            var isPositive = points.Count >= 2 && points[^1].Value >= points[0].Value;
-
-            // Line colour follows gain/loss; surfaces follow the theme
-            _chartIsPositive = isPositive;
-            LivelineChart.Theme = ChartThemes.For(LivelineChart, isPositive);
-
-            // Push data — Liveline handles smooth lerp animation
-            LivelineChart.Data = livelineData;
-            LivelineChart.Value = lastValue;
-            LivelineChart.IsLoading = false;
-
-            UpdateChartHeader(ticker);
-            PlayChartSettleAnimation();
-        }
-        catch (Exception ex)
-        {
-            LivelineChart.Theme = ChartThemes.For(LivelineChart, _chartIsPositive);
-            LivelineChart.IsLoading = false;
-            System.Diagnostics.Debug.WriteLine($"Chart load error: {ex.Message}");
-        }
+        if (sender is not LivelineChart chart || chart == _chart) return;
+        _chart = chart;
+        _chartSettleWrapper = chart.Parent as Border;
+        chart.FillOpacity = _chartFillCurrent;
+        chart.RegisterPropertyChangedCallback(LivelineChart.DataProperty, (_, _) => PlayChartSettleAnimation());
+        PlayChartSettleAnimation();
     }
 
-    private async void UpdateChartHeader(string? ticker)
+    private DashboardViewModel? ViewModel => DataContext as DashboardViewModel;
+
+    /// <summary>Shows a stock (or the portfolio, for null) in the performance chart.</summary>
+    private void ShowChart(string? ticker)
     {
-        if (string.IsNullOrEmpty(ticker))
-        {
-            ChartLabel.Text = "PERFORMANCE";
-            StockDetailPanel.Visibility = Visibility.Collapsed;
-            BackButton.Visibility = Visibility.Collapsed;
-            return;
-        }
-
-        try
-        {
-            var watchlist = await MarketData.GetWatchlistAsync(CancellationToken.None);
-            var stock = watchlist.FirstOrDefault(s => s.Ticker == ticker);
-            if (stock == null) return;
-
-            ChartLabel.Text = stock.Name.ToUpperInvariant();
-            StockPrice.Text = $"${stock.Price:N2}";
-            StockDelta.Text = $"{(stock.Pct >= 0 ? "+" : "")}{stock.Pct:N2}%";
-            ThemeBrushes.SetForegroundKey(StockDelta, stock.Pct >= 0 ? "MeridianGainBrush" : "MeridianLossBrush");
-
-            StockDetailPanel.Visibility = Visibility.Visible;
-            BackButton.Visibility = Visibility.Visible;
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Chart header error: {ex.Message}");
-        }
+        _currentChartTicker = ticker;
+        ViewModel?.ShowChart.Execute(ticker ?? "");
     }
 
     // ── Holdings tap ──────────────────────────────────────────────────
@@ -685,7 +609,7 @@ public sealed partial class DashboardPage : Page
         _ => null,
     };
 
-    private async void OnHoldingTapped(object sender, TappedRoutedEventArgs e)
+    private void OnHoldingTapped(object sender, TappedRoutedEventArgs e)
     {
         if (sender is not Border tappedBorder) return;
         if (tappedBorder.DataContext is not { } dc) return;
@@ -708,7 +632,7 @@ public sealed partial class DashboardPage : Page
         {
             _selectedHoldingBorder = null;
             _selectedHoldingDot = null;
-            await LoadChartAsync(null);
+            ShowChart(null);
         }
         else
         {
@@ -722,7 +646,7 @@ public sealed partial class DashboardPage : Page
             if (_selectedHoldingDot != null)
                 _selectedHoldingDot.Visibility = Visibility.Visible;
 
-            await LoadChartAsync(ticker);
+            ShowChart(ticker);
         }
     }
 
@@ -740,7 +664,7 @@ public sealed partial class DashboardPage : Page
         return null;
     }
 
-    private async void OnBackButtonClick(object sender, RoutedEventArgs e)
+    private void OnBackButtonClick(object sender, RoutedEventArgs e)
     {
         // Clear holding selection
         if (_selectedHoldingBorder != null)
@@ -754,7 +678,7 @@ public sealed partial class DashboardPage : Page
             _selectedHoldingDot.Visibility = Visibility.Collapsed;
             _selectedHoldingDot = null;
         }
-        await LoadChartAsync(null);
+        ShowChart(null);
     }
 
     // ── Watchlist expand/collapse ─────────────────────────────────────
@@ -916,7 +840,7 @@ public sealed partial class DashboardPage : Page
         return null;
     }
 
-    private async void OnViewChartFromWatchlist(object sender, RoutedEventArgs e)
+    private void OnViewChartFromWatchlist(object sender, RoutedEventArgs e)
     {
         if (sender is FrameworkElement fe)
         {
@@ -926,7 +850,7 @@ public sealed partial class DashboardPage : Page
                 var ticker = ExtractTicker(parent.DataContext);
                 if (ticker != null)
                 {
-                    await LoadChartAsync(ticker);
+                    ShowChart(ticker);
                     return;
                 }
                 parent = parent.Parent as FrameworkElement;
@@ -934,28 +858,18 @@ public sealed partial class DashboardPage : Page
         }
     }
 
+    // The chart header's TRADE sits in the Chart feed's template: its data carries the stock
     private void OnChartTradeButtonClick(object sender, RoutedEventArgs e)
     {
-        if (!string.IsNullOrEmpty(_currentChartTicker))
-            OpenTradeDrawer(_currentChartTicker);
+        if (sender is FrameworkElement { DataContext: FeedViewState { Data: ChartSeries { Stock: { } stock } } })
+            OpenTradeDrawer(stock);
     }
 
+    // Watchlist row actions: the row's data is the Stock
     private void OnWatchlistTradeButtonTapped(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement fe)
-        {
-            var parent = fe;
-            while (parent != null)
-            {
-                var ticker = ExtractTicker(parent.DataContext);
-                if (ticker != null)
-                {
-                    OpenTradeDrawer(ticker);
-                    return;
-                }
-                parent = parent.Parent as FrameworkElement;
-            }
-        }
+        if (sender is FrameworkElement { DataContext: Stock stock })
+            OpenTradeDrawer(stock);
     }
 
     // ── Stock Detail navigation ────────────────────────────────────────
@@ -1384,6 +1298,7 @@ public sealed partial class DashboardPage : Page
     private void PlayChartSettleAnimation()
     {
         _chartSettleSb?.Stop();
+        if (_chartSettleWrapper is null) return;
 
         // Gauge-needle overshoot: fires 800ms after data push (lerp mostly converged)
         var anim = new DoubleAnimationUsingKeyFrames
@@ -1394,11 +1309,12 @@ public sealed partial class DashboardPage : Page
             { Value = 1.0, KeyTime = KeyTime.FromTimeSpan(TimeSpan.Zero) });
         anim.KeyFrames.Add(new LinearDoubleKeyFrame
             { Value = 1.04, KeyTime = KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(100)) });
-        anim.KeyFrames.Add(new SplineDoubleKeyFrame
+        // (A KeySpline can't undershoot: control points must stay within 0..1, so ease into the dip instead)
+        anim.KeyFrames.Add(new EasingDoubleKeyFrame
         {
             Value = 0.99,
             KeyTime = KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(400)),
-            KeySpline = new KeySpline { ControlPoint1 = new Windows.Foundation.Point(0.36, 0), ControlPoint2 = new Windows.Foundation.Point(0.66, -0.56) }
+            EasingFunction = new CubicEase { EasingMode = EasingMode.EaseIn }
         });
         anim.KeyFrames.Add(new EasingDoubleKeyFrame
         {
@@ -1407,7 +1323,7 @@ public sealed partial class DashboardPage : Page
             EasingFunction = new CubicEase { EasingMode = EasingMode.EaseOut }
         });
 
-        Storyboard.SetTarget(anim, ChartSettleWrapper);
+        Storyboard.SetTarget(anim, _chartSettleWrapper);
         Storyboard.SetTargetProperty(anim, "(UIElement.RenderTransform).(CompositeTransform.ScaleY)");
 
         _chartSettleSb = new Storyboard();
@@ -1419,7 +1335,8 @@ public sealed partial class DashboardPage : Page
 
     private void OnChartPointerMoved(object sender, PointerRoutedEventArgs e)
     {
-        var pos = e.GetCurrentPoint(LivelineChart).Position;
+        if (sender is not UIElement chart) return;
+        var pos = e.GetCurrentPoint(chart).Position;
         _crosshairTargetX = pos.X;
         _crosshairVisible = true;
     }
@@ -1436,7 +1353,7 @@ public sealed partial class DashboardPage : Page
             if (!double.IsNaN(_crosshairCurrentX))
             {
                 _crosshairCurrentX = double.NaN;
-                LivelineChart.CrosshairX = double.NaN;
+                if (_chart is not null) _chart.CrosshairX = double.NaN;
             }
             return;
         }
@@ -1448,7 +1365,7 @@ public sealed partial class DashboardPage : Page
         else
             _crosshairCurrentX += (_crosshairTargetX - _crosshairCurrentX) * 0.45;
 
-        LivelineChart.CrosshairX = _crosshairCurrentX;
+        if (_chart is not null) _chart.CrosshairX = _crosshairCurrentX;
     }
 
     // ── Ink Spread (Timeframe Buttons) ───────────────────────────────
@@ -1463,9 +1380,7 @@ public sealed partial class DashboardPage : Page
         _activeTimeframe = tf;
         UpdateTimeframeStyles();
         AnimateTimeframeInk(btn);
-
-        // Reload chart with new timeframe filter
-        _ = LoadChartAsync(_currentChartTicker);
+        // The button's SelectTimeframe command updates the Timeframe state; the Chart feed reloads
     }
 
     private void UpdateTimeframeStyles()
@@ -1548,11 +1463,6 @@ public sealed partial class DashboardPage : Page
         ThemeBrushes.SetBorderBrushKey(SearchFocusRing, DefaultBorderKey);
         SearchFocusRing.BorderThickness = new Thickness(1);
     }
-
-    // ── Timeframe Filter ─────────────────────────────────────────────
-
-    private static IImmutableList<ChartPoint> FilterByTimeframe(IImmutableList<ChartPoint> points, string timeframe)
-        => ChartHelper.FilterByTimeframe(points, timeframe);
 
     // ── Keyboard Shortcuts ───────────────────────────────────────────
 

@@ -146,6 +146,12 @@
                         </StackPanel>
                     </Border>
 
+                    <!-- Refusal from the portfolio (e.g. selling more than held) -->
+                    <TextBlock x:Name="ErrorText" Visibility="Collapsed"
+                               Style="{StaticResource MeridianCaptionStyle}"
+                               Foreground="{ThemeResource MeridianLossBrush}"
+                               TextWrapping="Wrap" />
+
                     <!-- Submit Button (hover scale 1.02) -->
                     <Button x:Name="SubmitButton"
                             Style="{StaticResource MeridianSubmitButtonStyle}"

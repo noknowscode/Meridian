@@ -13,7 +13,7 @@
       <Color x:Key="MeridianLossColor">#B5342B</Color>
       <Color x:Key="MeridianAccentColor">#C9A96E</Color>
       <Color x:Key="MeridianAccentTextColor">#8A6A2E</Color>
-      <Color x:Key="MeridianTextSubtleColor">#75706A</Color>
+      <Color x:Key="MeridianTextSubtleColor">#6D6862</Color>
       <Color x:Key="MeridianCardHoverColor">#FDFCFA</Color>
       <Color x:Key="MeridianExpandedBgColor">#F8F6F2</Color>
       <Color x:Key="MeridianSurfaceHoverColor">#FAF8F5</Color>
@@ -34,7 +34,7 @@
       <Color x:Key="MeridianChartSeries5Color">#C4C0B8</Color>
       <Color x:Key="MeridianChartMutedColor">#E0DCD5</Color>
       <Color x:Key="MeridianChartGridColor">#14000000</Color>
-      <Color x:Key="MeridianChartLabelColor">#75706A</Color>
+      <Color x:Key="MeridianChartLabelColor">#6D6862</Color>
       <Color x:Key="MeridianTooltipBackgroundColor">#1A1A2E</Color>
       <Color x:Key="MeridianTooltipForegroundColor">#FFFFFF</Color>
 
@@ -58,7 +58,7 @@
       <Color x:Key="MeridianLossColor">#EE8A7E</Color>
       <Color x:Key="MeridianAccentColor">#C9A96E</Color>
       <Color x:Key="MeridianAccentTextColor">#D9BC85</Color>
-      <Color x:Key="MeridianTextSubtleColor">#8C887D</Color>
+      <Color x:Key="MeridianTextSubtleColor">#949085</Color>
       <Color x:Key="MeridianCardHoverColor">#18221D</Color>
       <Color x:Key="MeridianExpandedBgColor">#111915</Color>
       <Color x:Key="MeridianSurfaceHoverColor">#19231E</Color>
@@ -79,7 +79,7 @@
       <Color x:Key="MeridianChartSeries5Color">#5E6A62</Color>
       <Color x:Key="MeridianChartMutedColor">#2E3A33</Color>
       <Color x:Key="MeridianChartGridColor">#1FFFFFFF</Color>
-      <Color x:Key="MeridianChartLabelColor">#8C887D</Color>
+      <Color x:Key="MeridianChartLabelColor">#949085</Color>
       <Color x:Key="MeridianTooltipBackgroundColor">#F2EDE3</Color>
       <Color x:Key="MeridianTooltipForegroundColor">#1A1A2E</Color>
 

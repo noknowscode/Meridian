@@ -10,6 +10,14 @@ public sealed partial class TradeDrawer : UserControl
 {
     public event EventHandler? CloseRequested;
 
+    /// <summary>
+    /// Runs the order against the portfolio (the hosting page passes its model's PlaceOrder).
+    /// Without one the drawer cannot submit.
+    /// </summary>
+    public Func<TradeOrder, CancellationToken, ValueTask<TradeResult>>? Executor { get; set; }
+
+    private bool _isSubmitting;
+
     private Stock? _stock;
     private bool _isBuy = true;
     private string _orderType = "market";
@@ -34,7 +42,8 @@ public sealed partial class TradeDrawer : UserControl
         StopButton.Click += (_, _) => SetOrderType("stop");
         QuantityInput.TextChanged += OnQuantityTextChanged;
         QuantityInput.BeforeTextChanging += OnQuantityBeforeTextChanging;
-        SubmitButton.Click += (_, _) => Submit();
+        SubmitButton.Click += async (_, _) => await SubmitAsync();
+        LimitPriceInput.TextChanged += (_, _) => UpdatePreview();
         Unloaded += OnUnloaded;
 
         // Quick select buttons
@@ -159,14 +168,25 @@ public sealed partial class TradeDrawer : UserControl
 
         var qty = int.TryParse(QuantityInput.Text, out var q) ? q : 0;
         var side = _isBuy ? "Buy" : "Sell";
-        var total = qty * _stock.Price;
+        var limit = LimitPrice;
+        var price = _orderType == "market" ? _stock.Price : limit ?? 0;
+        var total = qty * price;
 
         PreviewAction.Text = $"{side} {_stock.Ticker}";
         PreviewQuantity.Text = $"{qty} shares";
-        PreviewPrice.Text = $"@ {(_orderType == "market" ? "Market" : $"${_stock.Price:N2}")}";
+        PreviewPrice.Text = _orderType == "market" ? "@ Market" : $"@ {(limit is { } p ? $"${p:N2}" : "—")} ({_orderType})";
         PreviewTotal.Text = $"${total:N2}";
+        ErrorText.Visibility = Visibility.Collapsed;
 
-        if (qty > 0)
+        var priceReady = _orderType == "market" || limit is > 0;
+        if (qty > 0 && !priceReady)
+        {
+            SubmitButton.IsEnabled = false;
+            SubmitButton.Content = "Enter a price";
+            ThemeBrushes.SetBackgroundKey(SubmitButton, "MeridianChartMutedBrush");
+            ThemeBrushes.SetForegroundKey(SubmitButton, "OnSurfaceVariantBrush");
+        }
+        else if (qty > 0)
         {
             SubmitButton.IsEnabled = true;
             SubmitButton.Content = $"{side} {qty} {_stock.Ticker} · ${total:N2}";
@@ -182,18 +202,31 @@ public sealed partial class TradeDrawer : UserControl
         }
     }
 
-    private void Submit()
+    private decimal? LimitPrice =>
+        decimal.TryParse(LimitPriceInput.Text.TrimStart('$'), System.Globalization.NumberStyles.Number,
+            System.Globalization.CultureInfo.CurrentCulture, out var p) && p > 0 ? p : null;
+
+    private async Task SubmitAsync()
     {
+        if (_stock == null || Executor is null || _isSubmitting) return;
+
+        var qty = int.TryParse(QuantityInput.Text, out var q) ? q : 0;
+        if (qty <= 0) return;
+
+        var order = new TradeOrder(_stock.Ticker, _isBuy, qty, _orderType, _orderType == "market" ? null : LimitPrice);
+        _isSubmitting = true;
+        SubmitButton.IsEnabled = false;
         try
         {
-            if (_stock == null) return;
+            var result = await Executor(order, CancellationToken.None);
+            if (!result.Succeeded)
+            {
+                ErrorText.Text = result.Message;
+                ErrorText.Visibility = Visibility.Visible;
+                return;
+            }
 
-            var qty = int.TryParse(QuantityInput.Text, out var q) ? q : 0;
-            if (qty <= 0) return;
-
-            var side = _isBuy ? "Buy" : "Sell";
-            ConfirmationSummary.Text = $"{side} {qty} {_stock.Ticker} @ {(_orderType == "market" ? "Market" : "Limit")}";
-
+            ConfirmationSummary.Text = result.Message;
             FormPanel.Visibility = Visibility.Collapsed;
             ConfirmationPanel.Visibility = Visibility.Visible;
 
@@ -211,7 +244,14 @@ public sealed partial class TradeDrawer : UserControl
         }
         catch (Exception ex)
         {
+            ErrorText.Text = "The order could not be placed. Try again.";
+            ErrorText.Visibility = Visibility.Visible;
             Debug.WriteLine($"TradeDrawer.Submit failed: {ex}");
+        }
+        finally
+        {
+            _isSubmitting = false;
+            SubmitButton.IsEnabled = ConfirmationPanel.Visibility != Visibility.Visible && qty > 0;
         }
     }
 

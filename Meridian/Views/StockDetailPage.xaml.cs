@@ -1,3 +1,4 @@
+using Liveline;
 using Meridian.Helpers;
 using Meridian.Presentation;
 using Meridian.Services;
@@ -8,9 +9,10 @@ using Windows.UI.Text;
 namespace Meridian.Views;
 
 /// <summary>
-/// Stock detail. Data comes from <see cref="StockDetailViewModel"/> through FeedViews; this
-/// code-behind keeps the Liveline chart (timeframe, chart type, crosshair), the trade drawer and
-/// the page's motion (entrance cascade, row staggers, breathing indicators).
+/// Stock detail. Data, the chart series, the watchlist toggle and orders go through
+/// <see cref="StockDetailViewModel"/> and FeedViews; this code-behind keeps view-only concerns:
+/// Line/Area and the chart crosshair, the trade drawer's motion, the entrance cascade, row
+/// staggers and the breathing indicators.
 /// </summary>
 public sealed partial class StockDetailPage : Page
 {
@@ -42,19 +44,13 @@ public sealed partial class StockDetailPage : Page
 	{
 		this.InitializeComponent();
 		Loaded += (_, _) => StartAnimationTimer();
-		ActualThemeChanged += (_, _) => ApplyChartTheme();
+		TradeDrawerPanel.Executor = (order, ct) =>
+			(DataContext as StockDetailViewModel)?.Model.PlaceOrder(order, ct)
+			?? ValueTask.FromResult(new TradeResult(false, "Market data is unavailable."));
 		UpdateTimeframeButtons();
 		UpdateChartTypeButtons();
 		UpdatePeriodToggle();
 	}
-
-	private StockDetailViewModel? ViewModel => DataContext as StockDetailViewModel;
-
-	/// <summary>Market data from the view model (the preview stub in Hot Design), else the app's service.</summary>
-	private IMarketDataService MarketData =>
-		ViewModel?.Model.MarketData ?? App.Services.GetRequiredService<IMarketDataService>();
-
-	private string? Ticker => ViewModel?.Model.Ticker ?? _stock?.Ticker;
 
 	protected override void OnNavigatedTo(NavigationEventArgs e)
 	{
@@ -82,7 +78,7 @@ public sealed partial class StockDetailPage : Page
 		_animationTimer = null;
 	}
 
-	private async void StartAnimationTimer()
+	private void StartAnimationTimer()
 	{
 		AnimatePageEntrance();
 
@@ -92,70 +88,20 @@ public sealed partial class StockDetailPage : Page
 			_animationTimer.Tick += OnAnimationTick;
 		}
 		_animationTimer.Start();
-
-		// The chart is drawn by code: load the stock, its history and the cost basis line
-		ApplyChartTheme();
-		if (Ticker is not { } ticker) return;
-		try
-		{
-			_stock = await MarketData.GetStockAsync(ticker, CancellationToken.None);
-			if (_stock is null)
-			{
-				StockChart.IsLoading = false;
-				return;
-			}
-			ApplyChartTheme();
-			await LoadChartAsync();
-			var position = await MarketData.GetHoldingAsync(ticker, CancellationToken.None);
-			StockChart.BaselineY = position is null ? double.NaN : (double)position.AvgCost;
-		}
-		catch (Exception ex)
-		{
-			// The FeedViews show the error state; the chart shows "No data"
-			StockChart.IsLoading = false;
-			System.Diagnostics.Debug.WriteLine($"Stock detail chart error: {ex.Message}");
-		}
 	}
 
 	// ═══════════════════════════════════════════════════
 	// CHART
 	// ═══════════════════════════════════════════════════
 
-	private void ApplyChartTheme()
+	// Chart data comes from the Chart feed (StockDetailModel.Timeframe); the page keeps the Line/Area
+	// toggle and the pointer crosshair, which are view-only.
+	private LivelineChart? _stockChart;
+
+	private void OnStockChartLoaded(object sender, RoutedEventArgs e)
 	{
-		var isPositive = _stock is null || _stock.Pct >= 0;
-		StockChart.Theme = ChartThemes.For(StockChart, isPositive);
-	}
-
-	private async Task LoadChartAsync()
-	{
-		if (_stock is null) return;
-		var points = await MarketData.GetStockHistoryAsync(_stock.Ticker, _currentTimeframe, CancellationToken.None);
-		ApplyChartData(points);
-	}
-
-	private void ApplyChartData(IImmutableList<ChartPoint> points)
-	{
-		if (points.Count == 0)
-		{
-			StockChart.IsLoading = false; // Liveline then draws its "No data" message
-			return;
-		}
-
-		StockChart.ShowFill = _currentChartType == "Area";
-
-		var data = points.Select(p =>
-		{
-			var dt = DateTime.TryParse(p.Date, out var parsed)
-				? new DateTimeOffset(parsed) : DateTimeOffset.Now;
-			return new Liveline.Models.LivelinePoint(dt, (double)p.Value);
-		}).ToList();
-		StockChart.Data = data;
-		StockChart.Value = (double)points[^1].Value;
-		StockChart.IsLoading = false;
-
-		// Volume sub-chart: use the values as a simple proxy
-		VolumeSubChart.Values = points.Select(p => p.Value).ToList();
+		_stockChart = sender as LivelineChart;
+		if (_stockChart is not null) _stockChart.ShowFill = _currentChartType == "Area";
 	}
 
 	private void OnTimeframeClick(object sender, RoutedEventArgs e)
@@ -163,8 +109,7 @@ public sealed partial class StockDetailPage : Page
 		if (sender is Button btn && btn.Tag is string tf)
 		{
 			_currentTimeframe = tf;
-			UpdateTimeframeButtons();
-			_ = LoadChartAsync();
+			UpdateTimeframeButtons(); // the button's SelectTimeframe command reloads the Chart feed
 		}
 	}
 
@@ -186,7 +131,7 @@ public sealed partial class StockDetailPage : Page
 		if (sender is Button btn && btn.Tag is string type)
 		{
 			_currentChartType = type;
-			StockChart.ShowFill = type == "Area";
+			if (_stockChart is not null) _stockChart.ShowFill = type == "Area";
 			UpdateChartTypeButtons();
 		}
 	}
@@ -210,7 +155,8 @@ public sealed partial class StockDetailPage : Page
 
 	private void OnStockChartPointerMoved(object sender, Microsoft.UI.Xaml.Input.PointerRoutedEventArgs e)
 	{
-		var pos = e.GetCurrentPoint(StockChart).Position;
+		if (sender is not UIElement chart) return;
+		var pos = e.GetCurrentPoint(chart).Position;
 		_crosshairTargetX = pos.X;
 		_crosshairVisible = true;
 	}
@@ -252,7 +198,7 @@ public sealed partial class StockDetailPage : Page
 			if (!double.IsNaN(_crosshairCurrentX))
 			{
 				_crosshairCurrentX = double.NaN;
-				StockChart.CrosshairX = double.NaN;
+				if (_stockChart is not null) _stockChart.CrosshairX = double.NaN;
 			}
 			return;
 		}
@@ -264,7 +210,7 @@ public sealed partial class StockDetailPage : Page
 		else
 			_crosshairCurrentX += (_crosshairTargetX - _crosshairCurrentX) * 0.35;
 
-		StockChart.CrosshairX = _crosshairCurrentX;
+		if (_stockChart is not null) _stockChart.CrosshairX = _crosshairCurrentX;
 	}
 
 	private void UpdateGainPillGlow()
@@ -311,7 +257,24 @@ public sealed partial class StockDetailPage : Page
 
 	private void OnGainPillLoaded(object sender, RoutedEventArgs e) => _gainPill = sender as Border;
 	private void OnBrailleSpinnerLoaded(object sender, RoutedEventArgs e) => _brailleSpinner = sender as TextBlock;
-	private void OnBrailleActivityLoaded(object sender, RoutedEventArgs e) => _brailleActivity = sender as TextBlock;
+
+	// The header's activity glyphs sit in the Hero feed's template: their data is the stock the
+	// trade drawer and the activity intensity use
+	private void OnBrailleActivityLoaded(object sender, RoutedEventArgs e)
+	{
+		if (sender is not TextBlock activity) return;
+		_brailleActivity = activity;
+		ReadHeroStock(activity);
+		activity.DataContextChanged += (s, _) => ReadHeroStock(s);
+	}
+
+	private void ReadHeroStock(FrameworkElement element)
+	{
+		if (DataOf<PriceHero>(element) is { } hero) _stock = hero.Stock;
+	}
+
+	private static T? DataOf<T>(FrameworkElement element) where T : class =>
+		(element.DataContext as FeedViewState)?.Data as T;
 
 	private void OnRecencyDotLoaded(object sender, RoutedEventArgs e)
 	{
@@ -391,8 +354,7 @@ public sealed partial class StockDetailPage : Page
 	// ANALYST CONSENSUS
 	// ═══════════════════════════════════════════════════
 
-	private static AnalystView? AnalystOf(FrameworkElement element) =>
-		(element.DataContext as FeedViewState)?.Data as AnalystView;
+	private static AnalystView? AnalystOf(FrameworkElement element) => DataOf<AnalystView>(element);
 
 	private void OnRatingBarLoaded(object sender, RoutedEventArgs e)
 	{
@@ -468,16 +430,6 @@ public sealed partial class StockDetailPage : Page
 			sbIn.Begin();
 		};
 		sb.Begin();
-	}
-
-	private async void OnWebsiteLinkClick(object sender, RoutedEventArgs e)
-	{
-		if (Ticker is not { } ticker) return;
-		var profile = await MarketData.GetStockProfileAsync(ticker, CancellationToken.None);
-		if (!string.IsNullOrEmpty(profile.WebsiteUrl))
-		{
-			await Windows.System.Launcher.LaunchUriAsync(new Uri(profile.WebsiteUrl));
-		}
 	}
 
 	// ═══════════════════════════════════════════════════
@@ -587,11 +539,10 @@ public sealed partial class StockDetailPage : Page
 		if (_stock is not null) OpenTradeDrawer(_stock);
 	}
 
-	private async void OnSellAllClick(object sender, RoutedEventArgs e)
+	private void OnSellAllClick(object sender, RoutedEventArgs e)
 	{
-		if (_stock is null) return;
-		var position = await MarketData.GetHoldingAsync(_stock.Ticker, CancellationToken.None);
-		OpenTradeDrawer(_stock, isSell: true, prefillQty: position?.Shares ?? 0);
+		if (_stock is null || sender is not FrameworkElement button) return;
+		OpenTradeDrawer(_stock, isSell: true, prefillQty: DataOf<PositionView>(button)?.Holding.Shares ?? 0);
 	}
 
 	private void OpenTradeDrawer(Stock stock, bool isSell = false, int prefillQty = 0)
@@ -689,18 +640,18 @@ public sealed partial class StockDetailPage : Page
 	// WATCHLIST
 	// ═══════════════════════════════════════════════════
 
-	private bool _isWatching;
 
 	private void OnWatchlistToggleClick(object sender, RoutedEventArgs e)
 	{
-		_isWatching = !_isWatching;
-		UpdateWatchlistButton();
+		// The ToggleWatchlist command edits the watchlist and the Watching feed restyles the button;
+		// the click adds the star bounce: a spring when adding, a dip when removing
+		var adding = !IsWatchedNow();
 
 		// Watchlist star bounce (#10)
 		WatchlistButton.RenderTransformOrigin = new Windows.Foundation.Point(0.5, 0.5);
 		WatchlistButton.RenderTransform ??= new CompositeTransform();
-		var scaleTo = _isWatching ? 1.15 : 0.95;
-		var dur = _isWatching ? 350 : 200;
+		var scaleTo = adding ? 1.15 : 0.95;
+		var dur = adding ? 350 : 200;
 		var scaleAnim = new DoubleAnimationUsingKeyFrames();
 		scaleAnim.KeyFrames.Add(new LinearDoubleKeyFrame { Value = 1.0, KeyTime = KeyTime.FromTimeSpan(TimeSpan.Zero) });
 		scaleAnim.KeyFrames.Add(new EasingDoubleKeyFrame
@@ -713,7 +664,7 @@ public sealed partial class StockDetailPage : Page
 		{
 			Value = 1.0,
 			KeyTime = KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(dur)),
-			EasingFunction = _isWatching
+			EasingFunction = adding
 				? new ElasticEase { Oscillations = 1, Springiness = 5, EasingMode = EasingMode.EaseOut }
 				: new CubicEase { EasingMode = EasingMode.EaseOut },
 		});
@@ -731,7 +682,7 @@ public sealed partial class StockDetailPage : Page
 		{
 			Value = 1.0,
 			KeyTime = KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(dur)),
-			EasingFunction = _isWatching
+			EasingFunction = adding
 				? new ElasticEase { Oscillations = 1, Springiness = 5, EasingMode = EasingMode.EaseOut }
 				: new CubicEase { EasingMode = EasingMode.EaseOut },
 		});
@@ -743,14 +694,10 @@ public sealed partial class StockDetailPage : Page
 		sb.Begin();
 	}
 
-	private void UpdateWatchlistButton()
-	{
-		WatchlistIcon.Text = _isWatching ? "\u2605" : "\u2606"; // Filled / empty star
-		WatchlistLabel.Text = _isWatching ? "Watching" : "Watchlist";
-		ThemeBrushes.SetBorderBrushKey(WatchlistButton, _isWatching ? "SecondaryBrush" : "OutlineVariantBrush");
-		ThemeBrushes.SetForegroundKey(WatchlistButton, _isWatching ? "MeridianAccentTextBrush" : "OnSurfaceVariantBrush");
-		ThemeBrushes.SetBackgroundKey(WatchlistButton, _isWatching ? "MeridianAccentBgTintBrush" : "Transparent");
-	}
+	// The button's label shows the state before the toggle (bindings update after the command runs)
+	private bool IsWatchedNow() =>
+		WatchlistButton.Content is StackPanel { Children.Count: > 1 } panel
+		&& panel.Children[1] is TextBlock { Text: "Watching" };
 
 	// ═══════════════════════════════════════════════════
 	// ANIMATIONS

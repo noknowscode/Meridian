@@ -10,8 +10,8 @@ public interface IMarketDataService
 	ValueTask<IImmutableList<NewsItem>> GetNewsAsync(CancellationToken ct);
 	ValueTask<IImmutableList<ChartPoint>> GetPortfolioHistoryAsync(CancellationToken ct);
 	ValueTask<IImmutableList<ChartPoint>> GetStockHistoryAsync(string ticker, CancellationToken ct);
-	IImmutableList<IndexTicker> GetIndexTickers();
-	IImmutableList<StreamTicker> GetStreamTickers();
+	ValueTask<IImmutableList<IndexTicker>> GetIndexTickersAsync(CancellationToken ct);
+	ValueTask<IImmutableList<StreamTicker>> GetStreamTickersAsync(CancellationToken ct);
 
 	// Stock Detail page methods
 	ValueTask<Stock> GetStockAsync(string ticker, CancellationToken ct);
@@ -23,4 +23,12 @@ public interface IMarketDataService
 	ValueTask<IImmutableList<ChartPoint>> GetStockHistoryAsync(string ticker, string timeframe, CancellationToken ct);
 	ValueTask<IImmutableList<NewsItem>> GetNewsForTickerAsync(string ticker, CancellationToken ct);
 	ValueTask<IImmutableList<SimilarStock>> GetSimilarHoldingsAsync(string ticker, CancellationToken ct);
+
+	// Changes: trades move holdings, the watchlist toggle edits the watchlist
+	ValueTask<TradeResult> ExecuteTradeAsync(TradeOrder order, CancellationToken ct);
+	ValueTask<bool> IsWatchedAsync(string ticker, CancellationToken ct);
+	ValueTask SetWatchedAsync(string ticker, bool watched, CancellationToken ct);
+
+	/// <summary>Yields the current data revision, then a new one after every trade or watchlist change.</summary>
+	IAsyncEnumerable<long> ObserveChangesAsync(CancellationToken ct);
 }

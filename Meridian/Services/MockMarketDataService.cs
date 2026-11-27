@@ -5,7 +5,12 @@ namespace Meridian.Services;
 public class MockMarketDataService : IMarketDataService
 {
 	private readonly IImmutableList<Stock> _stocks;
-	private readonly IImmutableList<Holding> _holdings;
+	// Holdings and the watchlist change with trades and the watchlist toggle (in memory, per app run)
+	private IImmutableList<Holding> _holdings;
+	private IImmutableList<string> _watchlist;
+	private readonly object _gate = new();
+	private long _revision;
+	private TaskCompletionSource _changed = new(TaskCreationOptions.RunContinuationsAsynchronously);
 	private readonly IImmutableList<Sector> _sectors;
 	private readonly IImmutableList<VolumeBar> _volume;
 	private readonly IImmutableList<NewsItem> _news;
@@ -24,6 +29,7 @@ public class MockMarketDataService : IMarketDataService
 	{
 		_stocks = BuildStocks();
 		_holdings = BuildHoldings();
+		_watchlist = _stocks.Select(s => s.Ticker).ToImmutableList();
 		_sectors = BuildSectors();
 		_volume = BuildVolume();
 		_news = BuildNews();
@@ -39,8 +45,12 @@ public class MockMarketDataService : IMarketDataService
 		_tickerSectors = BuildTickerSectors();
 	}
 
-	public ValueTask<IImmutableList<Stock>> GetWatchlistAsync(CancellationToken ct) =>
-		ValueTask.FromResult(_stocks);
+	public ValueTask<IImmutableList<Stock>> GetWatchlistAsync(CancellationToken ct)
+	{
+		var watched = _watchlist;
+		return ValueTask.FromResult<IImmutableList<Stock>>(
+			watched.Select(t => _stocks.FirstOrDefault(s => s.Ticker == t)).OfType<Stock>().ToImmutableList());
+	}
 
 	public ValueTask<IImmutableList<Holding>> GetHoldingsAsync(CancellationToken ct) =>
 		ValueTask.FromResult(_holdings);
@@ -63,9 +73,11 @@ public class MockMarketDataService : IMarketDataService
 				? history
 				: ImmutableList<ChartPoint>.Empty as IImmutableList<ChartPoint>);
 
-	public IImmutableList<IndexTicker> GetIndexTickers() => _indexTickers;
+	public ValueTask<IImmutableList<IndexTicker>> GetIndexTickersAsync(CancellationToken ct) =>
+		ValueTask.FromResult(_indexTickers);
 
-	public IImmutableList<StreamTicker> GetStreamTickers() => _streamTickers;
+	public ValueTask<IImmutableList<StreamTicker>> GetStreamTickersAsync(CancellationToken ct) =>
+		ValueTask.FromResult(_streamTickers);
 
 	// ── Stock Detail methods ────────────────────────────────────────────
 
@@ -160,6 +172,86 @@ public class MockMarketDataService : IMarketDataService
 			_tickerNews.TryGetValue(ticker, out var n)
 				? n
 				: ImmutableList<NewsItem>.Empty as IImmutableList<NewsItem>);
+
+	// ── Changes ─────────────────────────────────────────────────────────
+
+	public ValueTask<TradeResult> ExecuteTradeAsync(TradeOrder order, CancellationToken ct)
+	{
+		var stock = _stocks.FirstOrDefault(s => s.Ticker == order.Ticker);
+		if (stock is null)
+			return ValueTask.FromResult(new TradeResult(false, $"{order.Ticker} is not a listed symbol."));
+		if (order.Quantity <= 0)
+			return ValueTask.FromResult(new TradeResult(false, "Enter a quantity."));
+
+		var isMarket = order.OrderType == "market";
+		if (!isMarket && order.LimitPrice is not > 0)
+			return ValueTask.FromResult(new TradeResult(false, "Enter a price for this order type."));
+		// Mock fill: market orders at the last price, limit and stop orders at their own price
+		var price = isMarket ? stock.Price : order.LimitPrice!.Value;
+
+		lock (_gate)
+		{
+			var held = _holdings.FirstOrDefault(h => h.Ticker == order.Ticker);
+			if (order.IsBuy)
+			{
+				var updated = held is null
+					? new Holding(order.Ticker, order.Quantity, price, stock.Price)
+					: held with
+					{
+						Shares = held.Shares + order.Quantity,
+						AvgCost = Math.Round((held.Shares * held.AvgCost + order.Quantity * price) / (held.Shares + order.Quantity), 2),
+					};
+				_holdings = held is null ? _holdings.Add(updated) : _holdings.Replace(held, updated);
+			}
+			else
+			{
+				if (held is null)
+					return ValueTask.FromResult(new TradeResult(false, $"You don't hold {order.Ticker}."));
+				if (order.Quantity > held.Shares)
+					return ValueTask.FromResult(new TradeResult(false, $"You hold {held.Shares} {order.Ticker} shares."));
+				_holdings = order.Quantity == held.Shares
+					? _holdings.Remove(held)
+					: _holdings.Replace(held, held with { Shares = held.Shares - order.Quantity });
+			}
+		}
+		NotifyChanged();
+
+		var verb = order.IsBuy ? "Bought" : "Sold";
+		return ValueTask.FromResult(new TradeResult(true, $"{verb} {order.Quantity} {order.Ticker} @ ${price:N2}"));
+	}
+
+	public ValueTask<bool> IsWatchedAsync(string ticker, CancellationToken ct) =>
+		ValueTask.FromResult(_watchlist.Contains(ticker));
+
+	public ValueTask SetWatchedAsync(string ticker, bool watched, CancellationToken ct)
+	{
+		lock (_gate)
+		{
+			var has = _watchlist.Contains(ticker);
+			if (has == watched || !_stocks.Any(s => s.Ticker == ticker))
+				return ValueTask.CompletedTask;
+			_watchlist = watched ? _watchlist.Add(ticker) : _watchlist.Remove(ticker);
+		}
+		NotifyChanged();
+		return ValueTask.CompletedTask;
+	}
+
+	public async IAsyncEnumerable<long> ObserveChangesAsync([System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken ct)
+	{
+		while (!ct.IsCancellationRequested)
+		{
+			var next = _changed.Task;
+			yield return Interlocked.Read(ref _revision);
+			await next.WaitAsync(ct);
+		}
+	}
+
+	private void NotifyChanged()
+	{
+		Interlocked.Increment(ref _revision);
+		var changed = Interlocked.Exchange(ref _changed, new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously));
+		changed.TrySetResult();
+	}
 
 	public ValueTask<IImmutableList<SimilarStock>> GetSimilarHoldingsAsync(string ticker, CancellationToken ct)
 	{

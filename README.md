@@ -40,13 +40,23 @@ data; without it nothing leaves the device.
   read their colours from these resources and redraw when the theme changes.
 - **Type and tokens:** `Themes/Typography.xaml` is the only place with font sizes: Meridian styles on the Material type
   ramp in Instrument Serif, IBM Plex Mono and Outfit. Radii, paddings and gutters are in `Themes/Tokens.xaml`.
-- **States:** every card that loads data is an MVUX `FeedView` with shared loading, empty and error templates
-  (`Themes/FeedStates.xaml`); Retry refreshes the feed.
+- **States:** everything that loads data is an MVUX `FeedView` with shared loading, empty and error templates
+  (`Themes/FeedStates.xaml`), the Liveline charts and the ticker tape included; Retry refreshes the feed. The selected
+  timeframe and the stock shown in the dashboard chart are model states.
 - **Responsive:** Toolkit `{utu:Responsive}` breakpoints from 360 to 1920 wide. The watchlist sidebar moves under the
   content below desktop width, cards stack on phones, and the trade drawer goes full width.
 - **Hot Design previews:** `Meridian/HotDesignPreviews/` (Debug only) has Loading, Empty, Error and Data previews for the
   dashboard and the stock detail page, driven by `PreviewMarketDataService`, plus the trade drawer and the sector ring and
   volume charts with sample data.
+
+## Everything works
+
+Every control changes something you can see. Orders in the trade drawer (market, limit, stop; buy or sell) run against
+an in-memory mock portfolio: holdings, the portfolio value and the stock page's position update, and selling more than
+you hold is refused. The stock page's Watchlist button adds or removes the stock from the dashboard watchlist. Search
+filters the watchlist, timeframes and Line/Area switch the charts, holdings and View Chart drill the chart into a stock,
+and news headlines, Website and SEC Filings open the browser. The header shows whether the NYSE is open right now.
+Changes last until the app closes.
 
 ## Built with
 

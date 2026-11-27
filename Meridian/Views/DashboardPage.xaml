@@ -17,6 +17,10 @@
         <converters:DecimalFormatConverter x:Key="DecimalFormat" />
         <converters:IsPositiveConverter x:Key="IsPositive" />
         <converters:PrefixSuffixConverter x:Key="PrefixSuffix" />
+        <!-- Chart title while the chart feed loads, is empty or failed (the chart body shows the state) -->
+        <DataTemplate x:Key="ChartTitleTemplate">
+            <TextBlock Style="{StaticResource SectionLabel}" Text="PERFORMANCE" VerticalAlignment="Center" />
+        </DataTemplate>
     </Page.Resources>
 
     <Grid>
@@ -90,14 +94,13 @@
                     <StackPanel Orientation="Horizontal" Spacing="6">
                         <TextBlock Text="⠋"
                                    Style="{StaticResource MeridianGlyphStyle}"
-                                   Foreground="{ThemeResource MeridianGainBrush}"
+                                   helpers:ThemeBrushes.ForegroundKey="{Binding Market.StatusKey}"
                                    x:Name="BrailleSpinner"
                                    AutomationProperties.AccessibilityView="Raw" />
-                        <TextBlock Text="NYSE Open"
+                        <TextBlock Text="{Binding Market.Label}"
                                    Style="{StaticResource MeridianCaptionStyle}"
                                    Foreground="{ThemeResource OnSurfaceVariantBrush}"
-                                   VerticalAlignment="Center"
-                                   x:Uid="Dashboard.Label.MarketStatus" />
+                                   VerticalAlignment="Center" />
                     </StackPanel>
                     <Border Width="1" Height="14"
                             Background="{ThemeResource OutlineVariantBrush}"
@@ -116,47 +119,58 @@
                     Height="33"
                     BorderThickness="0,1"
                     BorderBrush="{ThemeResource OutlineVariantBrush}">
-                <Grid x:Name="TickerTapeContainer">
-                    <Grid.Clip>
-                        <RectangleGeometry x:Name="TickerClip" />
-                    </Grid.Clip>
-                    <!-- Dual-TextBlock marquee: A and B leapfrog for seamless infinite scroll -->
-                    <TextBlock x:Name="TickerTapeTextA"
-                               AutomationProperties.AccessibilityView="Raw"
-                               Style="{StaticResource MeridianFigureCaptionStyle}"
-                               Foreground="{ThemeResource MeridianGainBrush}"
-                               MaxLines="1" TextTrimming="None">
-                        <TextBlock.RenderTransform>
-                            <TranslateTransform x:Name="TickerTranslateA" />
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <TextBlock x:Name="TickerTapeTextB"
-                               AutomationProperties.AccessibilityView="Raw"
-                               Style="{StaticResource MeridianFigureCaptionStyle}"
-                               Foreground="{ThemeResource MeridianGainBrush}"
-                               MaxLines="1" TextTrimming="None">
-                        <TextBlock.RenderTransform>
-                            <TranslateTransform x:Name="TickerTranslateB" />
-                        </TextBlock.RenderTransform>
-                    </TextBlock>
-                    <!-- Fade edges: match page background color -->
-                    <Border HorizontalAlignment="Left" Width="50" IsHitTestVisible="False">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                <GradientStop Color="{ThemeResource BackgroundColor}" Offset="0" />
-                                <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="1" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                    <Border HorizontalAlignment="Right" Width="50" IsHitTestVisible="False">
-                        <Border.Background>
-                            <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
-                                <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="0" />
-                                <GradientStop Color="{ThemeResource BackgroundColor}" Offset="1" />
-                            </LinearGradientBrush>
-                        </Border.Background>
-                    </Border>
-                </Grid>
+                <!-- Quotes feed: the marquee itself is animated by the page tick -->
+                <mvux:FeedView Source="{Binding Tape}"
+                               Tag="No quotes to stream."
+                               ProgressTemplate="{StaticResource MeridianFeedInlineProgressTemplate}"
+                               NoneTemplate="{StaticResource MeridianFeedInlineEmptyTemplate}"
+                               ErrorTemplate="{StaticResource MeridianFeedInlineErrorTemplate}">
+                    <mvux:FeedView.ValueTemplate>
+                        <DataTemplate>
+                            <Grid Loaded="OnTickerTapeLoaded">
+                                <Grid.Clip>
+                                    <RectangleGeometry />
+                                </Grid.Clip>
+                                <!-- Dual-TextBlock marquee: A and B leapfrog for seamless infinite scroll -->
+                                <TextBlock Text="{Binding Data.Text}"
+                                           AutomationProperties.AccessibilityView="Raw"
+                                           Style="{StaticResource MeridianFigureCaptionStyle}"
+                                           Foreground="{ThemeResource MeridianGainBrush}"
+                                           MaxLines="1" TextTrimming="None">
+                                    <TextBlock.RenderTransform>
+                                        <TranslateTransform />
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                                <TextBlock Text="{Binding Data.Text}"
+                                           AutomationProperties.AccessibilityView="Raw"
+                                           Style="{StaticResource MeridianFigureCaptionStyle}"
+                                           Foreground="{ThemeResource MeridianGainBrush}"
+                                           MaxLines="1" TextTrimming="None">
+                                    <TextBlock.RenderTransform>
+                                        <TranslateTransform />
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                                <!-- Fade edges: match page background color -->
+                                <Border HorizontalAlignment="Left" Width="50" IsHitTestVisible="False">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                            <GradientStop Color="{ThemeResource BackgroundColor}" Offset="0" />
+                                            <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                                <Border HorizontalAlignment="Right" Width="50" IsHitTestVisible="False">
+                                    <Border.Background>
+                                        <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">
+                                            <GradientStop Color="{ThemeResource MeridianBackgroundTransparentColor}" Offset="0" />
+                                            <GradientStop Color="{ThemeResource BackgroundColor}" Offset="1" />
+                                        </LinearGradientBrush>
+                                    </Border.Background>
+                                </Border>
+                            </Grid>
+                        </DataTemplate>
+                    </mvux:FeedView.ValueTemplate>
+                </mvux:FeedView>
             </Border>
 
             <!-- ═══════════ ROW 2: PORTFOLIO HERO ═══════════ -->
@@ -173,9 +187,8 @@
                 <StackPanel Grid.Column="0" Spacing="2">
                     <TextBlock Style="{StaticResource SectionLabel}"
                                Text="TOTAL PORTFOLIO VALUE"
-                               CharacterSpacing="140"
-                               x:Uid="Dashboard.Label.PortfolioValue" />
-                    <mvux:FeedView Source="{Binding Portfolio}"
+                               CharacterSpacing="140" />
+                    <mvux:FeedView Source="{Binding Portfolio}" RefreshingState="None"
                                    Tag="No holdings yet, so there is no portfolio value.">
                         <mvux:FeedView.ValueTemplate>
                             <DataTemplate>
@@ -211,8 +224,7 @@
                                         <TextBlock Text="all time unrealized"
                                                    Style="{StaticResource MeridianCaptionStyle}"
                                                    Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                                   VerticalAlignment="Center"
-                                                   x:Uid="Dashboard.Label.Unrealized" />
+                                                   VerticalAlignment="Center" />
                                     </StackPanel>
                                 </StackPanel>
                             </DataTemplate>
@@ -226,7 +238,10 @@
                                VerticalAlignment="Bottom"
                                HorizontalAlignment="{utu:Responsive Narrow=Left, Normal=Right}"
                                Source="{Binding IndexTickers}"
-                               Tag="Index quotes are not available.">
+                               Tag="Index quotes are not available."
+                               ProgressTemplate="{StaticResource MeridianFeedInlineProgressTemplate}"
+                               NoneTemplate="{StaticResource MeridianFeedInlineEmptyTemplate}"
+                               ErrorTemplate="{StaticResource MeridianFeedInlineErrorTemplate}">
                     <mvux:FeedView.ValueTemplate>
                         <DataTemplate>
                             <ItemsRepeater ItemsSource="{Binding Data}">
@@ -300,79 +315,98 @@
                                     <RowDefinition Height="Auto" />
                                 </Grid.RowDefinitions>
 
-                                <StackPanel Orientation="Horizontal" Spacing="10">
-                                    <!-- Back button (visible in stock detail mode) -->
-                                    <Button x:Name="BackButton" Visibility="Collapsed"
-                                            Click="OnBackButtonClick"
-                                            Style="{StaticResource MeridianIconButtonStyle}"
-                                            Width="28" Height="28"
-                                            VerticalAlignment="Center"
-                                            AutomationProperties.Name="Back to portfolio chart">
-                                        <FontIcon Glyph="&#xE72B;" FontSize="12"
-                                                  Foreground="{ThemeResource OnSurfaceBrush}" />
-                                    </Button>
+                                <!-- Chart title follows the chart feed: PERFORMANCE, or the stock with Back, Details and Trade -->
+                                <mvux:FeedView Source="{Binding Chart}" RefreshingState="None"
+                                               ProgressTemplate="{StaticResource ChartTitleTemplate}"
+                                               NoneTemplate="{StaticResource ChartTitleTemplate}"
+                                               ErrorTemplate="{StaticResource ChartTitleTemplate}">
+                                    <mvux:FeedView.ValueTemplate>
+                                        <DataTemplate>
+                                            <StackPanel Orientation="Horizontal" Spacing="10">
+                                                <!-- Back button (visible in stock detail mode) -->
+                                                <Button Visibility="{Binding Data.StockVisibility}"
+                                                        Click="OnBackButtonClick"
+                                                        Style="{StaticResource MeridianIconButtonStyle}"
+                                                        Width="28" Height="28"
+                                                        VerticalAlignment="Center"
+                                                        AutomationProperties.Name="Back to portfolio chart">
+                                                    <FontIcon Glyph="&#xE72B;" FontSize="12"
+                                                              Foreground="{ThemeResource OnSurfaceBrush}" />
+                                                </Button>
 
-                                    <StackPanel>
-                                        <TextBlock x:Name="ChartLabel"
-                                                   Style="{StaticResource SectionLabel}"
-                                                   Text="PERFORMANCE" />
-                                        <!-- Stock detail row (visible in stock detail mode) -->
-                                        <StackPanel x:Name="StockDetailPanel" Visibility="Collapsed"
-                                                    Orientation="Horizontal" Spacing="8" Margin="0,3,0,0">
-                                            <TextBlock x:Name="StockPrice"
-                                                       Style="{StaticResource MeridianFigureTitleStyle}"
-                                                       FontWeight="Normal"
-                                                       Foreground="{ThemeResource OnSurfaceBrush}"
-                                                       VerticalAlignment="Center" />
-                                            <TextBlock x:Name="StockDelta"
-                                                       Style="{StaticResource MeridianFigureSmallStyle}"
-                                                       FontFamily="{StaticResource IBMPlexMonoMediumFont}"
-                                                       VerticalAlignment="Center" />
-                                            <Button Content="DETAILS"
-                                                    Style="{StaticResource MeridianPillButtonStyle}"
-                                                    Click="OnChartDetailsButtonClick"
-                                                    AutomationProperties.Name="View stock details"
-                                                    x:Uid="Dashboard.Button.ChartDetails" />
-                                            <Button Content="TRADE"
-                                                    Style="{StaticResource MeridianPillAccentButtonStyle}"
-                                                    Click="OnChartTradeButtonClick"
-                                                    AutomationProperties.Name="Open trade drawer"
-                                                    x:Uid="Dashboard.Button.ChartTrade" />
-                                        </StackPanel>
-                                    </StackPanel>
-                                </StackPanel>
+                                                <StackPanel>
+                                                    <TextBlock Style="{StaticResource SectionLabel}"
+                                                               Text="{Binding Data.Label}" />
+                                                    <!-- Stock detail row (visible in stock detail mode) -->
+                                                    <StackPanel Visibility="{Binding Data.StockVisibility}"
+                                                                Orientation="Horizontal" Spacing="8" Margin="0,3,0,0">
+                                                        <TextBlock Text="{Binding Data.PriceText}"
+                                                                   Style="{StaticResource MeridianFigureTitleStyle}"
+                                                                   FontWeight="Normal"
+                                                                   Foreground="{ThemeResource OnSurfaceBrush}"
+                                                                   VerticalAlignment="Center" />
+                                                        <TextBlock Text="{Binding Data.DeltaText}"
+                                                                   helpers:ThemeBrushes.ForegroundKey="{Binding Data.DeltaKey}"
+                                                                   Style="{StaticResource MeridianFigureSmallStyle}"
+                                                                   FontFamily="{StaticResource IBMPlexMonoMediumFont}"
+                                                                   VerticalAlignment="Center" />
+                                                        <Button Content="DETAILS"
+                                                                Style="{StaticResource MeridianPillButtonStyle}"
+                                                                Click="OnChartDetailsButtonClick"
+                                                                AutomationProperties.Name="View stock details" />
+                                                        <Button Content="TRADE"
+                                                                Style="{StaticResource MeridianPillAccentButtonStyle}"
+                                                                Click="OnChartTradeButtonClick"
+                                                                AutomationProperties.Name="Open trade drawer" />
+                                                    </StackPanel>
+                                                </StackPanel>
+                                            </StackPanel>
+                                        </DataTemplate>
+                                    </mvux:FeedView.ValueTemplate>
+                                </mvux:FeedView>
 
                                 <!-- Timeframe selector (ink spread on click); under the title on phones -->
                                 <StackPanel x:Name="TimeframeSelector"
                                             Grid.Row="{utu:Responsive Narrow=1, Normal=0}"
                                             Grid.Column="{utu:Responsive Narrow=0, Normal=1}"
                                             Orientation="Horizontal" Spacing="2">
-                                    <Button Content="1D" Tag="1D" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
-                                    <Button Content="1W" Tag="1W" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
-                                    <Button Content="1M" Tag="1M" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
-                                    <Button Content="3M" Tag="3M" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
-                                    <Button Content="YTD" Tag="YTD" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
-                                    <Button Content="1Y" Tag="1Y" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" />
+                                    <Button Content="1D" Tag="1D" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="1D" />
+                                    <Button Content="1W" Tag="1W" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="1W" />
+                                    <Button Content="1M" Tag="1M" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="1M" />
+                                    <Button Content="3M" Tag="3M" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="3M" />
+                                    <Button Content="YTD" Tag="YTD" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="YTD" />
+                                    <Button Content="1Y" Tag="1Y" Style="{StaticResource MeridianChipButtonStyle}" Click="OnTimeframeClick" Command="{Binding SelectTimeframe}" CommandParameter="1Y" />
                                 </StackPanel>
                             </Grid>
 
-                            <!-- Liveline animated chart (settle wrapper for gauge-needle overshoot) -->
-                            <Border x:Name="ChartSettleWrapper" RenderTransformOrigin="0.5,1.0">
-                                <Border.RenderTransform>
-                                    <CompositeTransform x:Name="ChartSettleTransform" />
-                                </Border.RenderTransform>
-                                <ll:LivelineChart x:Name="LivelineChart"
-                                                  Height="{utu:Responsive Narrow=200, Normal=240}"
-                                                  ShowGrid="True"
-                                                  ShowBadge="True"
-                                                  ShowFill="True"
-                                                  LerpSpeed="0.04"
-                                                  Momentum="True"
-                                                  IsLoading="True"
-                                                  PointerMoved="OnChartPointerMoved"
-                                                  PointerExited="OnChartPointerExited"
-                                                  AutomationProperties.Name="Portfolio performance chart, 3 month view" />
-                            </Border>
+                            <!-- Liveline animated chart in the chart feed's states (settle wrapper for gauge-needle overshoot).
+                                 RefreshingState None keeps the chart up while a new range loads, so the line lerps across. -->
+                            <mvux:FeedView Source="{Binding Chart}" RefreshingState="None"
+                                           MinHeight="{utu:Responsive Narrow=200, Normal=240}"
+                                           Tag="No price history for this range.">
+                                <mvux:FeedView.ValueTemplate>
+                                    <DataTemplate>
+                                        <Border RenderTransformOrigin="0.5,1.0">
+                                            <Border.RenderTransform>
+                                                <CompositeTransform />
+                                            </Border.RenderTransform>
+                                            <ll:LivelineChart Height="{utu:Responsive Narrow=200, Normal=240}"
+                                                              Data="{Binding Data.LivelineData}"
+                                                              Value="{Binding Data.LastValue}"
+                                                              helpers:ChartThemes.IsPositive="{Binding Data.IsPositive}"
+                                                              ShowGrid="True"
+                                                              ShowBadge="True"
+                                                              ShowFill="True"
+                                                              LerpSpeed="0.04"
+                                                              Momentum="True"
+                                                              Loaded="OnChartLoaded"
+                                                              PointerMoved="OnChartPointerMoved"
+                                                              PointerExited="OnChartPointerExited"
+                                                              AutomationProperties.Name="{Binding Data.AutomationName}" />
+                                        </Border>
+                                    </DataTemplate>
+                                </mvux:FeedView.ValueTemplate>
+                            </mvux:FeedView>
                         </StackPanel>
                         </Grid>
                     </Border>
@@ -398,9 +432,8 @@
                         <Border Grid.Column="0" Grid.ColumnSpan="{utu:Responsive Narrow=3, Normal=1}"
                                 Style="{StaticResource MeridianCard}" VerticalAlignment="Stretch">
                             <StackPanel Spacing="12">
-                                <TextBlock Style="{StaticResource SectionLabel}" Text="HOLDINGS"
-                                           x:Uid="Dashboard.Label.Holdings" />
-                                <mvux:FeedView Source="{Binding Holdings}"
+                                <TextBlock Style="{StaticResource SectionLabel}" Text="HOLDINGS" />
+                                <mvux:FeedView Source="{Binding Holdings}" RefreshingState="None"
                                                Tag="No holdings yet. Trades you place show up here.">
                                     <mvux:FeedView.ValueTemplate>
                                         <DataTemplate>
@@ -412,6 +445,7 @@
                                         <DataTemplate x:DataType="models:Holding">
                                             <Border CornerRadius="{StaticResource MeridianTileCornerRadius}" BorderThickness="1"
                                                     BorderBrush="{ThemeResource OutlineVariantBrush}"
+                                                    Background="Transparent"
                                                     Padding="12,14"
                                                     RenderTransformOrigin="0.5,0.5"
                                                     Tapped="OnHoldingTapped"
@@ -562,8 +596,7 @@
                                  Style="{StaticResource MeridianSearchTextBoxStyle}"
                                  GotFocus="OnSearchFocused"
                                  LostFocus="OnSearchUnfocused"
-                                 AutomationProperties.Name="Search watchlist"
-                                 x:Uid="Dashboard.Input.Search" />
+                                 AutomationProperties.Name="Search watchlist" />
                     </Border>
 
                     <!-- ══ WATCHLIST CARD ══ -->
@@ -575,7 +608,7 @@
                         <StackPanel>
                             <TextBlock Style="{StaticResource SectionLabel}"
                                        Text="WATCHLIST" Margin="22,20,22,12" />
-                            <mvux:FeedView Source="{Binding Watchlist}"
+                            <mvux:FeedView Source="{Binding Watchlist}" RefreshingState="None"
                                            Tag="The watchlist is empty.">
                                 <mvux:FeedView.NoneTemplate>
                                     <DataTemplate>
@@ -841,6 +874,11 @@
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
                                     <DataTemplate x:DataType="models:NewsItem">
+                                        <!-- Opens the article (OpenArticle) -->
+                                        <Button Style="{StaticResource MeridianRowButtonStyle}"
+                                                Command="{utu:AncestorBinding AncestorType=Page, Path=DataContext.OpenArticle}"
+                                                CommandParameter="{Binding}"
+                                                AutomationProperties.Name="{x:Bind Text}">
                                         <Grid PointerEntered="OnNewsItemPointerEntered"
                                               PointerExited="OnNewsItemPointerExited">
                                             <Grid.ColumnDefinitions>
@@ -871,6 +909,7 @@
                                                 </TextBlock>
                                             </StackPanel>
                                         </Grid>
+                                        </Button>
                                     </DataTemplate>
                                 </ItemsRepeater.ItemTemplate>
                             </ItemsRepeater>
@@ -900,22 +939,32 @@
                            Text="Simulated data for demonstration. Not financial advice." />
                 <Grid Grid.Column="1" Margin="20,0"
                       Visibility="{utu:Responsive Narrow=Collapsed, Normal=Visible}">
-                    <ScrollViewer HorizontalScrollBarVisibility="Hidden"
-                                  VerticalScrollBarVisibility="Disabled"
-                                  HorizontalScrollMode="Disabled"
-                                  VerticalScrollMode="Disabled"
-                                  IsTabStop="False">
-                        <TextBlock x:Name="FooterTickerText"
-                                   AutomationProperties.AccessibilityView="Raw"
-                                   Style="{StaticResource MeridianFigureTinyStyle}"
-                                   Opacity="0.35"
-                                   Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                   MaxLines="1" TextTrimming="None">
-                            <TextBlock.RenderTransform>
-                                <TranslateTransform x:Name="FooterTickerTranslate" />
-                            </TextBlock.RenderTransform>
-                        </TextBlock>
-                    </ScrollViewer>
+                    <mvux:FeedView Source="{Binding Tape}"
+                                   ProgressTemplate="{StaticResource MeridianFeedSilentTemplate}"
+                                   NoneTemplate="{StaticResource MeridianFeedSilentTemplate}"
+                                   ErrorTemplate="{StaticResource MeridianFeedSilentTemplate}">
+                        <mvux:FeedView.ValueTemplate>
+                            <DataTemplate>
+                            <ScrollViewer HorizontalScrollBarVisibility="Hidden"
+                                          VerticalScrollBarVisibility="Disabled"
+                                          HorizontalScrollMode="Disabled"
+                                          VerticalScrollMode="Disabled"
+                                          IsTabStop="False">
+                                <TextBlock Text="{Binding Data.FooterText}"
+                                           Loaded="OnFooterTickerLoaded"
+                                           AutomationProperties.AccessibilityView="Raw"
+                                           Style="{StaticResource MeridianFigureTinyStyle}"
+                                           Opacity="0.35"
+                                           Foreground="{ThemeResource MeridianTextSubtleBrush}"
+                                           MaxLines="1" TextTrimming="None">
+                                    <TextBlock.RenderTransform>
+                                        <TranslateTransform />
+                                    </TextBlock.RenderTransform>
+                                </TextBlock>
+                            </ScrollViewer>
+                            </DataTemplate>
+                        </mvux:FeedView.ValueTemplate>
+                    </mvux:FeedView>
                     <Border HorizontalAlignment="Left" Width="30" IsHitTestVisible="False">
                         <Border.Background>
                             <LinearGradientBrush StartPoint="0,0.5" EndPoint="1,0.5">

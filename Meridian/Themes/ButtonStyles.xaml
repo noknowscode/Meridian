@@ -83,6 +83,20 @@
     </Border>
   </ControlTemplate>
 
+  <!-- Whole-row button (news headlines): no chrome, the row's own layout; hover fills the surface -->
+  <Style x:Key="MeridianRowButtonStyle" TargetType="Button">
+    <Setter Property="Background" Value="Transparent" />
+    <Setter Property="Foreground" Value="{ThemeResource OnSurfaceBrush}" />
+    <Setter Property="BorderThickness" Value="0" />
+    <Setter Property="CornerRadius" Value="{StaticResource MeridianChipCornerRadius}" />
+    <Setter Property="Padding" Value="0" />
+    <Setter Property="MinHeight" Value="0" />
+    <Setter Property="MinWidth" Value="0" />
+    <Setter Property="HorizontalAlignment" Value="Stretch" />
+    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+    <Setter Property="Template" Value="{StaticResource MeridianHoverFillButtonTemplate}" />
+  </Style>
+
   <!-- Accent button: gold hairline, gold tint, gold text (TRADE) -->
   <Style x:Key="MeridianAccentButtonStyle" TargetType="Button">
     <Setter Property="Background" Value="{ThemeResource MeridianAccentBgTintBrush}" />

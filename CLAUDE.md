@@ -49,6 +49,7 @@ Meridian Capital Terminal — desktop stock market dashboard built on Uno Platfo
 - Never hardcode hex colors or font sizes in pages and controls. Colours: Material role brushes (`SurfaceBrush`, `OnSurfaceBrush`, `OnSurfaceVariantBrush`, `OutlineVariantBrush`, `SecondaryBrush`...) or `Meridian*Brush` from `Themes/MeridianColors.xaml`, always `{ThemeResource}`; from code, `Helpers/ThemeBrushes` keys or `Helpers/ThemeLookup`. Type: the `Meridian*Style` styles in `Themes/Typography.xaml`.
 - Both Light and Dark must work; the app follows the system theme (no forced `RequestedTheme`, no in-app switch).
 - Async cards are MVUX feeds in a `FeedView` (shared templates in `Themes/FeedStates.xaml`); add Loading/Empty/Error/Data previews in `HotDesignPreviews/` for new pages.
+- Every button, link and input must do something real: state on the model, a change in `MockMarketDataService` (in-memory portfolio/watchlist, announced through `ObserveChangesAsync`), navigation or a Launcher action. No no-op controls.
 - Layout adapts with `{utu:Responsive}` (breakpoints in `App.xaml`: Narrow 360, Normal 720, Wide 1100).
 - Use `{StaticResource SectionLabel}` style for all card headers.
 - Search Uno Platform docs via MCP before assuming API usage or patterns.
