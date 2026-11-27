@@ -21,7 +21,6 @@ public sealed partial class DashboardPage : Page
     private TranslateTransform? _tapeTranslateA, _tapeTranslateB, _footerTranslate;
     private Border? _gainPill;
     private ItemsRepeater? _newsRepeater;
-    private readonly Dictionary<string, IList<double>> _sparklineCache = new();
     private Border? _currentExpandedPanel;
     private Border? _selectedHoldingBorder;
     private Border? _selectedHoldingDot;
@@ -208,44 +207,9 @@ public sealed partial class DashboardPage : Page
             window.Activated -= OnWindowActivated;
     }
 
-    // Watchlist sparklines: filled as the repeater realizes each row (histories cached per ticker)
-    private async void OnWatchlistElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args)
-    {
+    // Rows come and go with search and watchlist edits: re-collect the braille activity glyphs
+    private void OnWatchlistElementPrepared(ItemsRepeater sender, ItemsRepeaterElementPreparedEventArgs args) =>
         _brailleBlocksCached = false;
-        if (args.Element is not FrameworkElement row || row.DataContext is not Stock stock) return;
-        var spark = FindDescendant<Controls.SparklineControl>(row);
-        if (spark is null) return;
-
-        try
-        {
-            if (!_sparklineCache.TryGetValue(stock.Ticker, out var points))
-            {
-                var history = await MarketData.GetStockHistoryAsync(stock.Ticker, CancellationToken.None);
-                points = history.TakeLast(24).Select(p => (double)p.Value).ToList();
-                _sparklineCache[stock.Ticker] = points;
-            }
-            // The row may have been recycled for another stock while the history loaded
-            if (row.DataContext is not Stock current || current.Ticker != stock.Ticker || points.Count == 0) return;
-            spark.Points = points;
-            spark.IsPositive = points[^1] >= points[0];
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Sparkline load error: {ex.Message}");
-        }
-    }
-
-    private static T? FindDescendant<T>(DependencyObject parent) where T : class
-    {
-        var count = VisualTreeHelper.GetChildrenCount(parent);
-        for (int i = 0; i < count; i++)
-        {
-            var child = VisualTreeHelper.GetChild(parent, i);
-            if (child is T match) return match;
-            if (FindDescendant<T>(child) is { } found) return found;
-        }
-        return null;
-    }
 
     // ── Trade Drawer (pre-created storyboards) ────────────────────────
 
@@ -606,6 +570,7 @@ public sealed partial class DashboardPage : Page
     {
         Holding h => h.Ticker,
         Stock s => s.Ticker,
+        WatchRow w => w.Stock.Ticker,
         _ => null,
     };
 
@@ -774,7 +739,7 @@ public sealed partial class DashboardPage : Page
 
     private static void UpdateDayRangeBar(Border panel)
     {
-        if (panel.DataContext is not Stock stock) return;
+        if (panel.DataContext is not WatchRow { Stock: var stock }) return;
         if (FindTaggedElement<Grid>(panel, "DayRange") is not { } rangeGrid) return;
 
         var ratio = stock.DayRangeRatio;
@@ -868,7 +833,7 @@ public sealed partial class DashboardPage : Page
     // Watchlist row actions: the row's data is the Stock
     private void OnWatchlistTradeButtonTapped(object sender, RoutedEventArgs e)
     {
-        if (sender is FrameworkElement { DataContext: Stock stock })
+        if (sender is FrameworkElement { DataContext: WatchRow { Stock: var stock } })
             OpenTradeDrawer(stock);
     }
 
@@ -1127,7 +1092,7 @@ public sealed partial class DashboardPage : Page
 
     // ── Data-Driven Braille Helper ───────────────────────────────────
 
-    private static double ExtractPct(object? dataContext) => dataContext is Stock s ? (double)s.Pct : 0;
+    private static double ExtractPct(object? dataContext) => dataContext is WatchRow w ? (double)w.Stock.Pct : 0;
 
     // ── Weighted Paper ───────────────────────────────────────────────
 

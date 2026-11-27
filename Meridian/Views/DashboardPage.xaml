@@ -644,7 +644,7 @@
                                     <StackLayout Spacing="0" />
                                 </ItemsRepeater.Layout>
                                 <ItemsRepeater.ItemTemplate>
-                                    <DataTemplate x:DataType="models:Stock">
+                                    <DataTemplate x:DataType="models:WatchRow">
                                         <StackPanel>
                                             <!-- Collapsed row -->
                                             <Border Padding="14,12,22,12"
@@ -664,12 +664,12 @@
                                                     <!-- Left: Ticker + braille + chevron -->
                                                     <StackPanel Grid.Column="0" Margin="8,0,0,0">
                                                         <StackPanel Orientation="Horizontal" Spacing="6">
-                                                            <TextBlock Text="{x:Bind Ticker}"
+                                                            <TextBlock Text="{x:Bind Stock.Ticker}"
                                                                        Style="{StaticResource MeridianTickerStyle}"
                                                                        Foreground="{ThemeResource OnSurfaceBrush}" />
                                                             <TextBlock Tag="BrailleActivity" Text="⣤⣶⣷⣿⣶⣤"
                                                                        Style="{StaticResource MeridianGlyphSmallStyle}"
-                                                                       helpers:ThemeBrushes.ForegroundKey="{x:Bind Pct, Converter={StaticResource GainLossKey}}"
+                                                                       helpers:ThemeBrushes.ForegroundKey="{x:Bind Stock.Pct, Converter={StaticResource GainLossKey}}"
                                                                        Opacity="0.5"
                                                                        Width="36"
                                                                        TextAlignment="Center"
@@ -686,7 +686,7 @@
                                                                 </TextBlock.RenderTransform>
                                                             </TextBlock>
                                                         </StackPanel>
-                                                        <TextBlock Text="{x:Bind Name}"
+                                                        <TextBlock Text="{x:Bind Stock.Name}"
                                                                    Style="{StaticResource MeridianCaptionStyle}"
                                                                    FontWeight="Normal"
                                                                    Foreground="{ThemeResource MeridianTextSubtleBrush}"
@@ -697,7 +697,8 @@
                                                     <!-- Center: Sparkline mini chart -->
                                                     <controls:SparklineControl Grid.Column="1"
                                                         HorizontalAlignment="Center" VerticalAlignment="Center"
-                                                        IsPositive="{x:Bind Pct, Converter={StaticResource IsPositive}}" />
+                                                        Points="{x:Bind Points}"
+                                                        IsPositive="{x:Bind IsPositive}" />
 
                                                     <!-- Right: Price + Delta -->
                                                     <StackPanel Grid.Column="2" HorizontalAlignment="Right"
@@ -705,11 +706,11 @@
                                                         <TextBlock Style="{StaticResource MeridianFigureStyle}"
                                                                    Foreground="{ThemeResource OnSurfaceBrush}"
                                                                    HorizontalAlignment="Right"
-                                                                   Text="{x:Bind Price, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
+                                                                   Text="{x:Bind Stock.Price, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
                                                         <TextBlock Style="{StaticResource MeridianFigureCaptionStyle}"
                                                                    HorizontalAlignment="Right"
-                                                                   helpers:ThemeBrushes.ForegroundKey="{x:Bind Pct, Converter={StaticResource GainLossKey}}"
-                                                                   Text="{x:Bind Pct, Converter={StaticResource PrefixSuffix}, ConverterParameter='|%'}" />
+                                                                   helpers:ThemeBrushes.ForegroundKey="{x:Bind Stock.Pct, Converter={StaticResource GainLossKey}}"
+                                                                   Text="{x:Bind Stock.Pct, Converter={StaticResource PrefixSuffix}, ConverterParameter='|%'}" />
                                                     </StackPanel>
                                                 </Grid>
                                             </Border>
@@ -744,16 +745,16 @@
                                                                    Style="{StaticResource MeridianTinyStyle}" Foreground="{ThemeResource MeridianTextSubtleBrush}" />
                                                         <TextBlock Grid.Row="1" Grid.Column="0"
                                                                    Style="{StaticResource MeridianFigureStyle}" Foreground="{ThemeResource OnSurfaceBrush}"
-                                                                   Text="{x:Bind Open, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
+                                                                   Text="{x:Bind Stock.Open, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
                                                         <TextBlock Grid.Row="1" Grid.Column="1"
                                                                    Style="{StaticResource MeridianFigureStyle}" Foreground="{ThemeResource OnSurfaceBrush}"
-                                                                   Text="{x:Bind High, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
+                                                                   Text="{x:Bind Stock.High, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
                                                         <TextBlock Grid.Row="1" Grid.Column="2"
                                                                    Style="{StaticResource MeridianFigureStyle}" Foreground="{ThemeResource OnSurfaceBrush}"
-                                                                   Text="{x:Bind Low, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
+                                                                   Text="{x:Bind Stock.Low, Converter={StaticResource DecimalFormat}, ConverterParameter='$#,##0.00'}" />
                                                         <TextBlock Grid.Row="1" Grid.Column="3"
                                                                    Style="{StaticResource MeridianFigureStyle}" Foreground="{ThemeResource OnSurfaceBrush}"
-                                                                   Text="{x:Bind Volume}" />
+                                                                   Text="{x:Bind Stock.Volume}" />
                                                     </Grid>
 
                                                     <!-- Day Range Bar -->
@@ -764,13 +765,13 @@
                                                             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="0">
                                                                 <TextBlock Style="{StaticResource MeridianFigureTinyStyle}"
                                                                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                                                           Text="{x:Bind Low, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
+                                                                           Text="{x:Bind Stock.Low, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
                                                                 <TextBlock Style="{StaticResource MeridianFigureTinyStyle}"
                                                                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
                                                                            Text=" — " />
                                                                 <TextBlock Style="{StaticResource MeridianFigureTinyStyle}"
                                                                            Foreground="{ThemeResource MeridianTextSubtleBrush}"
-                                                                           Text="{x:Bind High, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
+                                                                           Text="{x:Bind Stock.High, Converter={StaticResource PrefixSuffix}, ConverterParameter='$|'}" />
                                                             </StackPanel>
                                                         </Grid>
                                                         <Grid Height="6">

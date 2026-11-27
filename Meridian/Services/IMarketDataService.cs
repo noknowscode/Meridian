@@ -6,6 +6,8 @@ public interface IMarketDataService
 	ValueTask<IImmutableList<Stock>> GetWatchlistAsync(CancellationToken ct);
 	ValueTask<IImmutableList<Holding>> GetHoldingsAsync(CancellationToken ct);
 	ValueTask<IImmutableList<Sector>> GetSectorsAsync(CancellationToken ct);
+	/// <summary>Sector of each listed symbol (the model weighs holdings by it for the allocation ring).</summary>
+	ValueTask<IImmutableDictionary<string, string>> GetTickerSectorsAsync(CancellationToken ct);
 	ValueTask<IImmutableList<VolumeBar>> GetVolumeAsync(CancellationToken ct);
 	ValueTask<IImmutableList<NewsItem>> GetNewsAsync(CancellationToken ct);
 	ValueTask<IImmutableList<ChartPoint>> GetPortfolioHistoryAsync(CancellationToken ct);

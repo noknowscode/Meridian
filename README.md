@@ -52,7 +52,8 @@ data; without it nothing leaves the device.
 ## Everything works
 
 Every control changes something you can see. Orders in the trade drawer (market, limit, stop; buy or sell) run against
-an in-memory mock portfolio: holdings, the portfolio value and the stock page's position update, and selling more than
+an in-memory mock portfolio: holdings, the portfolio value, the performance chart's latest point, the sector
+allocation and the stock page's position update, and selling more than
 you hold is refused. The stock page's Watchlist button adds or removes the stock from the dashboard watchlist. Search
 filters the watchlist, timeframes and Line/Area switch the charts, holdings and View Chart drill the chart into a stock,
 and news headlines, Website and SEC Filings open the browser. The header shows whether the NYSE is open right now.

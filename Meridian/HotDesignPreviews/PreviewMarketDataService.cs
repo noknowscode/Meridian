@@ -29,6 +29,8 @@ internal sealed class PreviewMarketDataService(PreviewState state) : IMarketData
     public ValueTask<IImmutableList<Stock>> GetWatchlistAsync(CancellationToken ct) => List<Stock>(ct);
     public ValueTask<IImmutableList<Holding>> GetHoldingsAsync(CancellationToken ct) => List<Holding>(ct);
     public ValueTask<IImmutableList<Sector>> GetSectorsAsync(CancellationToken ct) => List<Sector>(ct);
+    public ValueTask<IImmutableDictionary<string, string>> GetTickerSectorsAsync(CancellationToken ct) =>
+        Answer<IImmutableDictionary<string, string>>(ImmutableDictionary<string, string>.Empty, ct);
     public ValueTask<IImmutableList<VolumeBar>> GetVolumeAsync(CancellationToken ct) => List<VolumeBar>(ct);
     public ValueTask<IImmutableList<NewsItem>> GetNewsAsync(CancellationToken ct) => List<NewsItem>(ct);
     public ValueTask<IImmutableList<ChartPoint>> GetPortfolioHistoryAsync(CancellationToken ct) => List<ChartPoint>(ct);

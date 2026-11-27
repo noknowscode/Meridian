@@ -14,16 +14,19 @@ public partial record DashboardModel(IMarketDataService MarketData)
     // Revision of the mock portfolio and watchlist: feeds that read them re-run after a trade or a watchlist edit
     private IFeed<long> Changes => Feed.AsyncEnumerable(MarketData.ObserveChangesAsync);
 
-    public IListFeed<Stock> Watchlist => Feed.Combine(SearchQuery, Changes, Reload)
+    /// <summary>Watchlist rows (stock + sparkline), filtered by the search.</summary>
+    public IListFeed<WatchRow> Watchlist => Feed.Combine(SearchQuery, Changes, Reload)
         .SelectAsync(async (input, ct) =>
         {
             var query = input.Item1;
-            var all = await MarketData.GetWatchlistAsync(ct);
-            if (string.IsNullOrWhiteSpace(query))
-                return all;
-            return (IImmutableList<Stock>)all
-                .Where(s => s.Ticker.Contains(query, StringComparison.OrdinalIgnoreCase)
+            var stocks = (await MarketData.GetWatchlistAsync(ct))
+                .Where(s => string.IsNullOrWhiteSpace(query)
+                          || s.Ticker.Contains(query, StringComparison.OrdinalIgnoreCase)
                           || s.Name.Contains(query, StringComparison.OrdinalIgnoreCase))
+                .ToList();
+            var histories = await Task.WhenAll(stocks.Select(s => MarketData.GetStockHistoryAsync(s.Ticker, ct).AsTask()));
+            return (IImmutableList<WatchRow>)stocks
+                .Select((s, i) => new WatchRow(s, histories[i].TakeLast(24).Select(p => (double)p.Value).ToImmutableList()))
                 .ToImmutableList();
         })
         .AsListFeed();
@@ -38,7 +41,22 @@ public partial record DashboardModel(IMarketDataService MarketData)
     public IListFeed<Holding> Holdings => Feed.Combine(Changes, Reload)
         .SelectAsync(async (_, ct) => await MarketData.GetHoldingsAsync(ct))
         .AsListFeed();
-    public IListFeed<Sector> Sectors => ListFeed.Async(MarketData.GetSectorsAsync);
+    /// <summary>Sector allocation of the current holdings by market value (updates after every trade).</summary>
+    public IListFeed<Sector> Sectors => Feed.Combine(Changes, Reload)
+        .SelectAsync(async (_, ct) =>
+        {
+            var holdings = await MarketData.GetHoldingsAsync(ct);
+            var sectorOf = await MarketData.GetTickerSectorsAsync(ct);
+            var total = holdings.Sum(h => h.MarketValue);
+            if (total <= 0)
+                return (IImmutableList<Sector>)ImmutableList<Sector>.Empty;
+            return (IImmutableList<Sector>)holdings
+                .GroupBy(h => sectorOf.TryGetValue(h.Ticker, out var sector) ? sector : "Other")
+                .Select(g => new Sector(g.Key, Math.Round((double)(g.Sum(h => h.MarketValue) / total * 100), 1), ""))
+                .OrderByDescending(s => s.Pct)
+                .ToImmutableList();
+        })
+        .AsListFeed();
     public IListFeed<VolumeBar> Volume => ListFeed.Async(MarketData.GetVolumeAsync);
     public IListFeed<NewsItem> News => ListFeed.Async(MarketData.GetNewsAsync);
 
@@ -58,11 +76,11 @@ public partial record DashboardModel(IMarketDataService MarketData)
     public IState<string> ChartTicker => State<string>.Value(this, () => "");
 
     /// <summary>The performance chart series; None when the range has no history.</summary>
-    public IFeed<ChartSeries> Chart => Feed.Combine(ChartTicker, Timeframe, Reload).SelectAsync(async (selection, ct) =>
+    public IFeed<ChartSeries> Chart => Feed.Combine(ChartTicker, Timeframe, Changes, Reload).SelectAsync(async (selection, ct) =>
     {
-        var (ticker, timeframe, _) = selection;
+        var (ticker, timeframe, _, _) = selection;
         var history = string.IsNullOrEmpty(ticker)
-            ? await MarketData.GetPortfolioHistoryAsync(ct)
+            ? await PortfolioHistoryAsync(ct)
             : await MarketData.GetStockHistoryAsync(ticker, ct);
         var points = ChartHelper.FilterByTimeframe(history, timeframe);
         if (points.Count == 0)
@@ -73,6 +91,19 @@ public partial record DashboardModel(IMarketDataService MarketData)
             : await MarketData.GetStockAsync(ticker, ct);
         return new ChartSeries(ticker ?? "", points, stock);
     });
+
+    // The stored performance curve, scaled so its latest point is today's portfolio value:
+    // a trade moves the end of the line (and the badge) to the new value
+    private async ValueTask<IImmutableList<ChartPoint>> PortfolioHistoryAsync(CancellationToken ct)
+    {
+        var history = await MarketData.GetPortfolioHistoryAsync(ct);
+        var holdings = await MarketData.GetHoldingsAsync(ct);
+        var current = holdings.Sum(h => h.MarketValue);
+        if (history.Count == 0 || history[^1].Value <= 0 || current <= 0)
+            return history;
+        var scale = current / history[^1].Value;
+        return history.Select(p => p with { Value = Math.Round(p.Value * scale, 2) }).ToImmutableList();
+    }
 
     public async ValueTask ShowChart(string symbol, CancellationToken ct) =>
         await ChartTicker.UpdateAsync(_ => symbol ?? "", ct);

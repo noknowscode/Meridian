@@ -58,6 +58,9 @@ public class MockMarketDataService : IMarketDataService
 	public ValueTask<IImmutableList<Sector>> GetSectorsAsync(CancellationToken ct) =>
 		ValueTask.FromResult(_sectors);
 
+	public ValueTask<IImmutableDictionary<string, string>> GetTickerSectorsAsync(CancellationToken ct) =>
+		ValueTask.FromResult<IImmutableDictionary<string, string>>(_tickerSectors.ToImmutableDictionary());
+
 	public ValueTask<IImmutableList<VolumeBar>> GetVolumeAsync(CancellationToken ct) =>
 		ValueTask.FromResult(_volume);
 
@@ -548,8 +551,8 @@ public class MockMarketDataService : IMarketDataService
 		["GOOGL"] = "Technology",
 		["META"] = "Technology",
 		["JPM"] = "Financials",
-		["AMZN"] = "Consumer Discretionary",
-		["TSLA"] = "Consumer Discretionary",
+		["AMZN"] = "Consumer Disc.",
+		["TSLA"] = "Consumer Disc.",
 	};
 
 	// ── Helper: seeded random walk that hits exact start/end values ─────

@@ -47,7 +47,7 @@
                 </Grid.ColumnDefinitions>
 
                 <!-- Back button -->
-                <Button x:Name="BackButton" Grid.Column="0"
+                <Button x:Name="HeaderBackButton" Grid.Column="0"
                         Style="{StaticResource MeridianBackButtonStyle}"
                         Click="OnBackButtonClick"
                         PointerEntered="OnBackButtonPointerEntered"
